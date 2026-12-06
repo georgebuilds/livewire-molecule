@@ -1,0 +1,8 @@
+coverage:
+  status:
+    project:
+      default: off
+    patch:
+      default: off
+
+comment: false

@@ -3,6 +3,7 @@
 [![Latest Version on Packagist](https://img.shields.io/packagist/v/georgebuilds/livewire-molecule.svg)](https://packagist.org/packages/georgebuilds/livewire-molecule)
 [![Total Downloads](https://img.shields.io/packagist/dt/georgebuilds/livewire-molecule.svg)](https://packagist.org/packages/georgebuilds/livewire-molecule)
 [![CI](https://github.com/georgebuilds/livewire-molecule/actions/workflows/ci.yml/badge.svg)](https://github.com/georgebuilds/livewire-molecule/actions/workflows/ci.yml)
+[![codecov](https://codecov.io/gh/georgebuilds/livewire-molecule/graph/badge.svg?branch=main)](https://codecov.io/gh/georgebuilds/livewire-molecule)
 [![License](https://img.shields.io/packagist/l/georgebuilds/livewire-molecule.svg)](LICENSE)
 
 A Laravel Livewire component for 3D molecular visualization powered by [3DMol.js](https://3dmol.csb.pitt.edu/).

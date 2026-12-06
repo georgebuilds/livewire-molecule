@@ -43,7 +43,7 @@ jobs:
         with:
           php-version: "${{ matrix.php }}"
           tools: composer
-          coverage: none
+          coverage: ${{ matrix.php == '8.4' && matrix.laravel == '12' && 'pcov' || 'none' }}
 
       - name: Validate composer.json
         run: composer validate --strict
@@ -67,4 +67,16 @@ jobs:
         run: ./vendor/bin/phpstan analyse --level=10 --memory-limit=512M
 
       - name: Run Pest
+        if: ${{ !(matrix.php == '8.4' && matrix.laravel == '12') }}
         run: ./vendor/bin/pest --parallel
+
+      - name: Run Pest with coverage
+        if: ${{ matrix.php == '8.4' && matrix.laravel == '12' }}
+        run: ./vendor/bin/pest --coverage-clover coverage.xml
+
+      - name: Upload coverage to Codecov
+        if: ${{ matrix.php == '8.4' && matrix.laravel == '12' }}
+        uses: codecov/codecov-action@v6
+        with:
+          files: coverage.xml
+          token: ${{ secrets.CODECOV_TOKEN }}
