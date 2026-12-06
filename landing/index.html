@@ -1,0 +1,2486 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>livewire-molecule: 3D molecular visualization for Laravel Livewire</title>
+    <meta
+      name="description"
+      content="A Laravel Livewire 4 component for interactive 3D molecular visualization powered by 3Dmol.js. Supports SMILES, InChI, RCSB PDB, PubChem CID, and raw SDF with reactive updates and server-side caching."
+    />
+    <meta name="author" content="George Fernandez" />
+    <meta
+      name="keywords"
+      content="livewire-molecule, Laravel Livewire, 3Dmol.js, molecular visualization, chemistry, SMILES, InChI, PDB, PubChem, SDF, Blade component, PHP, georgebuilds"
+    />
+    <meta name="robots" content="index, follow, max-image-preview:large" />
+    <meta name="theme-color" content="#0a0f24" />
+    <meta name="color-scheme" content="dark" />
+    <link rel="canonical" href="https://georgebuilds.github.io/livewire-molecule/" />
+
+    <!-- Open Graph -->
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://georgebuilds.github.io/livewire-molecule/" />
+    <meta property="og:title" content="livewire-molecule: 3D molecular visualization for Laravel Livewire" />
+    <meta
+      property="og:description"
+      content="A reactive Laravel Livewire component for 3D molecular visualization powered by 3Dmol.js. Render SMILES, InChI, PDB IDs, PubChem CIDs, and raw SDF in Blade."
+    />
+    <meta property="og:site_name" content="livewire-molecule · georgebuilds" />
+    <meta property="og:locale" content="en_US" />
+
+    <!-- Twitter / X -->
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content="livewire-molecule: 3D molecular visualization for Laravel Livewire" />
+    <meta
+      name="twitter:description"
+      content="A reactive Laravel Livewire component for 3D molecular visualization powered by 3Dmol.js."
+    />
+
+    <!-- Identity links -->
+    <link rel="me" href="https://georgebuilds.com" />
+    <link rel="author" href="https://georgebuilds.com" />
+
+    <!-- Structured data -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "SoftwareSourceCode",
+        "name": "georgebuilds/livewire-molecule",
+        "alternateName": "Livewire Molecule",
+        "url": "https://georgebuilds.github.io/livewire-molecule/",
+        "codeRepository": "https://github.com/georgebuilds/livewire-molecule",
+        "programmingLanguage": ["PHP", "Blade", "JavaScript"],
+        "runtimePlatform": "Laravel 11-13, Livewire 4.3+, PHP 8.2-8.5",
+        "version": "2.2.0",
+        "description": "A Laravel Livewire component for 3D molecular visualization powered by 3Dmol.js.",
+        "license": "https://opensource.org/licenses/MIT",
+        "author": {
+          "@type": "Person",
+          "name": "George Fernandez",
+          "url": "https://georgebuilds.com",
+          "sameAs": [
+            "https://github.com/georgebuilds",
+            "https://www.linkedin.com/in/georgebuilds",
+            "https://bsky.app/profile/georgebuilds.com"
+          ]
+        }
+      }
+    </script>
+
+    <!-- Favicons -->
+    <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+    <link rel="mask-icon" href="favicon.svg" color="#d4a24c" />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+
+    <style>
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+
+      :root {
+        --sky-0: #050715;
+        --sky-1: #0a0f24;
+        --sky-2: #131a36;
+        --horizon: #1a1714;
+        --bone: #efe7d7;
+        --muted: #98907f;
+        --soft: #7e7769;
+        --accent: #d4a24c;
+        --accent-soft: rgba(212, 162, 76, 0.16);
+        --accent-line: rgba(212, 162, 76, 0.34);
+        --accent-strong: rgba(212, 162, 76, 0.56);
+        --green: #6fbf73;
+        --green-glow: rgba(111, 191, 115, 0.5);
+        --teal: #66b8ab;
+        --frame: rgba(239, 231, 215, 0.08);
+        --frame-strong: rgba(239, 231, 215, 0.18);
+        --panel-bg: rgba(5, 7, 21, 0.72);
+      }
+
+      html,
+      body {
+        width: 100%;
+        min-height: 100%;
+        font-family: 'JetBrains Mono', 'Fira Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+        background: var(--sky-0);
+        color: var(--bone);
+        -webkit-font-smoothing: antialiased;
+        text-rendering: optimizeLegibility;
+        scroll-behavior: smooth;
+      }
+
+      body {
+        position: relative;
+        min-height: 100vh;
+        min-height: 100dvh;
+        overflow-x: hidden;
+        background:
+          radial-gradient(ellipse 130% 55% at 50% 108%, var(--horizon) 0%, transparent 55%),
+          radial-gradient(ellipse 70% 45% at 80% 18%, rgba(64, 80, 160, 0.18), transparent 60%),
+          radial-gradient(ellipse 60% 40% at 18% 28%, rgba(140, 100, 180, 0.12), transparent 60%),
+          radial-gradient(ellipse 140% 90% at 50% -20%, var(--sky-2) 0%, var(--sky-1) 38%, var(--sky-0) 100%);
+      }
+
+      /* subtle grain overlay */
+      body::before {
+        content: '';
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        z-index: 1;
+        background-image:
+          radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0.012) 1px, transparent 1.5px),
+          radial-gradient(circle at 25% 75%, rgba(255, 255, 255, 0.012) 1px, transparent 1.5px);
+        background-size: 3px 3px, 5px 5px;
+        background-position: 0 0, 1px 2px;
+        mix-blend-mode: screen;
+        opacity: 0.6;
+      }
+
+      .stars {
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        pointer-events: none;
+        z-index: 1;
+      }
+
+      .shoot {
+        position: fixed;
+        top: 16%;
+        left: -12%;
+        width: 140px;
+        height: 1px;
+        background: linear-gradient(90deg, transparent, rgba(239, 231, 215, 0.85), transparent);
+        transform: rotate(15deg);
+        opacity: 0;
+        z-index: 1;
+        pointer-events: none;
+        animation: shoot 12s ease-in 4s infinite;
+      }
+      .shoot.b {
+        top: 9%;
+        width: 100px;
+        animation-duration: 18s;
+        animation-delay: 13s;
+        transform: rotate(8deg);
+      }
+      @keyframes shoot {
+        0% {
+          transform: translate(0, 0) rotate(15deg);
+          opacity: 0;
+        }
+        4% {
+          opacity: 0.9;
+        }
+        12%,
+        100% {
+          transform: translate(60vw, 18vh) rotate(15deg);
+          opacity: 0;
+        }
+      }
+
+      /* ===== Stage & Header ===== */
+      .stage {
+        position: relative;
+        z-index: 3;
+        display: flex;
+        flex-direction: column;
+        min-height: 100vh;
+        min-height: 100dvh;
+        max-width: 1260px;
+        margin: 0 auto;
+        padding: clamp(16px, 2.8vh, 34px) clamp(16px, 3.6vw, 48px) clamp(24px, 4vh, 42px);
+        gap: clamp(22px, 3.2vh, 34px);
+      }
+
+      .top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px 16px;
+        flex-wrap: wrap;
+      }
+
+      .brand {
+        display: inline-flex;
+        align-items: baseline;
+        gap: 10px;
+        font-weight: 700;
+        font-size: clamp(18px, 2.3vh, 23px);
+        letter-spacing: -0.02em;
+        line-height: 1;
+      }
+      .brand .glyph {
+        color: var(--accent);
+        text-shadow: 0 0 10px rgba(212, 162, 76, 0.45);
+      }
+
+      /* "gb / livewire-molecule" prefix: gb expands smoothly to georgebuilds on hover/focus */
+      .gb-link {
+        display: inline-flex;
+        align-items: baseline;
+        text-decoration: none;
+        color: var(--muted);
+        transition: color 0.25s ease;
+        outline: none;
+      }
+      .gb-link:hover,
+      .gb-link:focus-visible {
+        color: var(--bone);
+      }
+      .gb-link:focus-visible {
+        text-decoration: underline;
+        text-decoration-color: var(--accent);
+        text-underline-offset: 4px;
+      }
+      .gb-abbr,
+      .gb-full {
+        display: inline-block;
+        overflow: hidden;
+        white-space: nowrap;
+        max-width: 0;
+        opacity: 0;
+        transition:
+          max-width 0.42s cubic-bezier(0.22, 0.9, 0.25, 1),
+          opacity 0.25s ease;
+      }
+      .gb-abbr {
+        max-width: 4ch;
+        opacity: 1;
+      }
+      .gb-link:hover .gb-abbr,
+      .gb-link:focus-visible .gb-abbr {
+        max-width: 0;
+        opacity: 0;
+      }
+      .gb-link:hover .gb-full,
+      .gb-link:focus-visible .gb-full {
+        max-width: 14ch;
+        opacity: 1;
+        transition-delay: 0.04s;
+      }
+      .brand-sep {
+        color: var(--soft);
+        margin: 0 0.1em;
+        user-select: none;
+      }
+      .brand-tag {
+        color: var(--soft);
+        font-size: 10px;
+        font-weight: 400;
+        letter-spacing: 0.2em;
+        text-transform: uppercase;
+        padding: 3px 8px;
+        border: 1px solid var(--frame);
+        border-radius: 4px;
+        white-space: nowrap;
+      }
+
+      .links {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        flex-wrap: wrap;
+      }
+      .link {
+        color: var(--muted);
+        text-decoration: none;
+        font-size: 12px;
+        padding: 6px 10px;
+        border-radius: 6px;
+        transition:
+          color 0.15s,
+          background 0.15s;
+        white-space: nowrap;
+      }
+      .link::before {
+        content: '> ';
+        color: var(--soft);
+      }
+      .link:hover,
+      .link:focus-visible {
+        color: var(--bone);
+        background: var(--frame);
+        outline: none;
+      }
+      .link:hover::before,
+      .link:focus-visible::before {
+        color: var(--accent);
+      }
+
+      /* ===== Two-Column Hero ===== */
+      .hero {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1.06fr);
+        gap: clamp(22px, 3.2vw, 44px);
+        align-items: center;
+        padding: clamp(6px, 1.4vh, 18px) 0;
+      }
+
+      .pitch {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: clamp(14px, 2vh, 20px);
+        min-width: 0;
+      }
+
+      .badge {
+        font-size: 10.5px;
+        color: var(--accent);
+        letter-spacing: 0.2em;
+        text-transform: uppercase;
+        padding: 5px 13px;
+        border: 1px solid var(--accent-line);
+        border-radius: 99px;
+        background: var(--accent-soft);
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        max-width: 100%;
+      }
+      .badge::before {
+        content: '';
+        width: 5px;
+        height: 5px;
+        border-radius: 50%;
+        background: var(--accent);
+        box-shadow: 0 0 8px var(--accent);
+        flex: 0 0 auto;
+      }
+
+      h1.headline {
+        font-size: clamp(25px, 3.6vw, 40px);
+        font-weight: 700;
+        line-height: 1.14;
+        letter-spacing: -0.025em;
+        color: var(--bone);
+        max-width: 22ch;
+      }
+      h1.headline em {
+        font-style: normal;
+        color: var(--accent);
+      }
+
+      .lede {
+        font-size: clamp(12.5px, 1.5vh, 14px);
+        color: var(--muted);
+        max-width: 58ch;
+        line-height: 1.65;
+      }
+      .lede strong {
+        color: var(--bone);
+        font-weight: 600;
+      }
+      .lede code {
+        font-family: inherit;
+        color: var(--bone);
+        background: rgba(239, 231, 215, 0.06);
+        border: 1px solid var(--frame);
+        padding: 1px 5px;
+        border-radius: 4px;
+        font-size: 0.92em;
+      }
+
+      /* ===== Terminal & Panel Chrome ===== */
+      .install-wrap {
+        width: 100%;
+        max-width: 590px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+
+      .panel {
+        position: relative;
+        width: 100%;
+        background: var(--panel-bg);
+        border: 1px solid var(--frame-strong);
+        border-radius: 10px;
+        overflow: hidden;
+        backdrop-filter: blur(8px);
+        -webkit-backdrop-filter: blur(8px);
+        box-shadow:
+          0 1px 0 rgba(255, 255, 255, 0.04) inset,
+          0 24px 60px -28px rgba(0, 0, 0, 0.8);
+      }
+
+      .bracket {
+        position: absolute;
+        width: 12px;
+        height: 12px;
+        pointer-events: none;
+        z-index: 4;
+      }
+      .bracket.tl {
+        top: 0;
+        left: 0;
+        border-top: 2px solid var(--accent-strong);
+        border-left: 2px solid var(--accent-strong);
+        border-top-left-radius: 10px;
+      }
+      .bracket.tr {
+        top: 0;
+        right: 0;
+        border-top: 2px solid var(--accent-strong);
+        border-right: 2px solid var(--accent-strong);
+        border-top-right-radius: 10px;
+      }
+      .bracket.bl {
+        bottom: 0;
+        left: 0;
+        border-bottom: 2px solid var(--accent-strong);
+        border-left: 2px solid var(--accent-strong);
+        border-bottom-left-radius: 10px;
+      }
+      .bracket.br {
+        bottom: 0;
+        right: 0;
+        border-bottom: 2px solid var(--accent-strong);
+        border-right: 2px solid var(--accent-strong);
+        border-bottom-right-radius: 10px;
+      }
+
+      .terminal-bar {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        padding: 8px 13px;
+        border-bottom: 1px solid var(--frame);
+        background: rgba(0, 0, 0, 0.3);
+        min-width: 0;
+      }
+      .terminal-bar .dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: rgba(239, 231, 215, 0.16);
+        flex: 0 0 auto;
+      }
+      .terminal-bar .label {
+        margin-left: 8px;
+        font-size: 10px;
+        color: var(--soft);
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .tool-toggle {
+        margin-left: auto;
+        display: inline-flex;
+        border: 1px solid var(--frame);
+        border-radius: 5px;
+        overflow: hidden;
+        font-size: 10px;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+        flex: 0 0 auto;
+      }
+      .tool-toggle button {
+        padding: 4px 9px;
+        background: transparent;
+        border: 0;
+        border-left: 1px solid var(--frame);
+        color: var(--muted);
+        font: inherit;
+        cursor: pointer;
+        transition:
+          color 0.12s,
+          background 0.12s;
+      }
+      .tool-toggle button:first-child {
+        border-left: 0;
+      }
+      .tool-toggle button[aria-selected='true'] {
+        background: var(--accent-soft);
+        color: var(--accent);
+      }
+      .tool-toggle button:hover:not([aria-selected='true']) {
+        color: var(--bone);
+        background: var(--frame);
+      }
+      .tool-toggle button:focus-visible {
+        outline: 1px solid var(--accent);
+        outline-offset: -1px;
+      }
+
+      .terminal-body {
+        padding: 13px 14px;
+        font-size: clamp(11.5px, 1.45vh, 13px);
+        line-height: 1.5;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        min-width: 0;
+      }
+      .cmd-scroll {
+        flex: 1 1 auto;
+        min-width: 0;
+        overflow-x: auto;
+        white-space: nowrap;
+        scrollbar-width: thin;
+        scrollbar-color: var(--frame-strong) transparent;
+        padding-bottom: 2px;
+      }
+      .cmd-scroll::-webkit-scrollbar {
+        height: 4px;
+      }
+      .cmd-scroll::-webkit-scrollbar-thumb {
+        background: var(--frame-strong);
+        border-radius: 2px;
+      }
+      .prompt {
+        color: var(--accent);
+        flex: 0 0 auto;
+        user-select: none;
+      }
+      .cmd {
+        color: var(--bone);
+        font-family: inherit;
+      }
+
+      .copy {
+        margin-left: auto;
+        color: var(--muted);
+        border: 1px solid var(--frame-strong);
+        background: rgba(239, 231, 215, 0.03);
+        cursor: pointer;
+        font: inherit;
+        font-size: 10px;
+        padding: 5px 9px;
+        border-radius: 5px;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+        flex: 0 0 auto;
+        transition:
+          color 0.12s,
+          background 0.12s,
+          border-color 0.12s;
+      }
+      .copy:hover {
+        color: var(--bone);
+        background: var(--frame);
+        border-color: rgba(239, 231, 215, 0.28);
+      }
+      .copy:focus-visible {
+        outline: 1px solid var(--accent);
+        outline-offset: 2px;
+      }
+      .copy.copied {
+        color: var(--accent);
+        border-color: var(--accent-line);
+        background: var(--accent-soft);
+      }
+
+      .install-note {
+        font-size: 11px;
+        color: var(--soft);
+        line-height: 1.5;
+        padding: 0 2px;
+      }
+      .install-note code {
+        font-family: inherit;
+        color: var(--muted);
+      }
+      .install-note .dot-sep {
+        color: var(--accent);
+        margin: 0 5px;
+      }
+
+      /* ===== Capabilities Grid ===== */
+      .ticks {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px 18px;
+        font-size: 11.5px;
+        color: var(--bone);
+        width: 100%;
+        max-width: 590px;
+        list-style: none;
+      }
+      .tick {
+        display: flex;
+        align-items: flex-start;
+        gap: 8px;
+        line-height: 1.48;
+      }
+      .tick::before {
+        content: '◦';
+        color: var(--accent);
+        font-size: 14px;
+        line-height: 1.25;
+        flex: 0 0 auto;
+      }
+      .tick span {
+        color: var(--muted);
+      }
+      .tick strong {
+        color: var(--bone);
+        font-weight: 600;
+      }
+      .tick code {
+        font-family: inherit;
+        color: var(--bone);
+        font-size: 0.94em;
+      }
+
+      /* ===== Interactive Molecule Specimen ===== */
+      .specimen-wrap {
+        min-width: 0;
+        width: 100%;
+      }
+
+      .specimen-meta {
+        margin-left: auto;
+        font-size: 9.5px;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        color: #a9dca8;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 2px 8px;
+        border-radius: 4px;
+        border: 1px solid rgba(111, 191, 115, 0.25);
+        background: rgba(111, 191, 115, 0.08);
+        white-space: nowrap;
+      }
+      .specimen-meta .ok-dot {
+        width: 5px;
+        height: 5px;
+        border-radius: 50%;
+        background: var(--green);
+        box-shadow: 0 0 6px var(--green-glow);
+      }
+
+      .spec-tabs {
+        display: flex;
+        align-items: stretch;
+        gap: 2px;
+        padding: 6px 10px 0;
+        border-bottom: 1px solid var(--frame);
+        background: rgba(0, 0, 0, 0.2);
+        overflow-x: auto;
+        scrollbar-width: none;
+      }
+      .spec-tabs::-webkit-scrollbar {
+        display: none;
+      }
+
+      .spec-tab {
+        appearance: none;
+        background: transparent;
+        border: 1px solid transparent;
+        border-bottom: 0;
+        border-radius: 6px 6px 0 0;
+        padding: 7px 11px 8px;
+        font: inherit;
+        font-size: 11px;
+        color: var(--muted);
+        cursor: pointer;
+        white-space: nowrap;
+        position: relative;
+        transition:
+          color 0.14s,
+          background 0.14s,
+          border-color 0.14s;
+      }
+      .spec-tab:hover {
+        color: var(--bone);
+        background: rgba(239, 231, 215, 0.04);
+      }
+      .spec-tab:focus-visible {
+        outline: 1px solid var(--accent);
+        outline-offset: -2px;
+      }
+      .spec-tab[aria-selected='true'] {
+        color: var(--accent);
+        background: rgba(5, 7, 21, 0.88);
+        border-color: var(--frame-strong);
+      }
+      .spec-tab[aria-selected='true']::after {
+        content: '';
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: -1px;
+        height: 2px;
+        background: rgba(5, 7, 21, 0.96);
+      }
+
+      .controls-bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px 12px;
+        flex-wrap: wrap;
+        padding: 8px 12px;
+        border-bottom: 1px solid var(--frame);
+        background: rgba(5, 7, 21, 0.52);
+      }
+      .ctrl-group {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        flex-wrap: wrap;
+      }
+      .ctrl-label {
+        font-size: 9.5px;
+        color: var(--soft);
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        margin-right: 4px;
+      }
+      .pill {
+        appearance: none;
+        background: transparent;
+        border: 1px solid var(--frame);
+        border-radius: 4px;
+        color: var(--muted);
+        font: inherit;
+        font-size: 10px;
+        padding: 3px 7px;
+        cursor: pointer;
+        transition:
+          color 0.12s,
+          background 0.12s,
+          border-color 0.12s;
+      }
+      .pill:hover {
+        color: var(--bone);
+        background: var(--frame);
+      }
+      .pill[aria-pressed='true'] {
+        color: var(--accent);
+        border-color: var(--accent-line);
+        background: var(--accent-soft);
+      }
+      .pill:focus-visible {
+        outline: 1px solid var(--accent);
+        outline-offset: 1px;
+      }
+
+      .viewer-stage {
+        position: relative;
+        width: 100%;
+        height: 310px;
+        background: radial-gradient(circle at 50% 45%, #121833 0%, #070a1b 78%, #050715 100%);
+        overflow: hidden;
+      }
+      #dmol-container {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+      }
+      #fallback-canvas {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        display: block;
+      }
+      .viewer-overlay {
+        position: absolute;
+        top: 10px;
+        left: 12px;
+        z-index: 3;
+        pointer-events: none;
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+      }
+      .viewer-title {
+        font-size: 12px;
+        font-weight: 700;
+        color: var(--bone);
+      }
+      .viewer-formula {
+        font-size: 10.5px;
+        color: var(--teal);
+      }
+      .viewer-hint {
+        position: absolute;
+        right: 12px;
+        bottom: 10px;
+        z-index: 3;
+        pointer-events: none;
+        font-size: 10px;
+        color: var(--soft);
+        background: rgba(5, 7, 21, 0.72);
+        border: 1px solid var(--frame);
+        padding: 2px 7px;
+        border-radius: 4px;
+      }
+
+      .spec-cmdbar {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        padding: 10px 14px;
+        border-top: 1px solid var(--frame);
+        background: rgba(5, 7, 21, 0.72);
+        font-size: 11.5px;
+        min-width: 0;
+      }
+      .spec-cmdbar .cmd-scroll {
+        padding-bottom: 0;
+      }
+      .spec-cmdbar .blade-tag {
+        color: var(--teal);
+      }
+
+      .spec-foot {
+        padding: 9px 14px;
+        border-top: 1px solid var(--frame);
+        background: rgba(0, 0, 0, 0.24);
+        font-size: 11px;
+        color: var(--muted);
+        line-height: 1.45;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        flex-wrap: wrap;
+      }
+      .spec-foot code {
+        font-family: inherit;
+        color: var(--bone);
+      }
+
+      /* ===== Reference Sections ===== */
+      .section-head {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
+        margin-bottom: 12px;
+      }
+      .section-title {
+        font-size: 12px;
+        font-weight: 700;
+        color: var(--accent);
+        letter-spacing: 0.2em;
+        text-transform: uppercase;
+      }
+      .section-sub {
+        font-size: 11.5px;
+        color: var(--muted);
+      }
+
+      .ref-stack {
+        display: flex;
+        flex-direction: column;
+        gap: clamp(22px, 3vh, 32px);
+      }
+
+      .code-panel pre {
+        margin: 0;
+        padding: 16px 18px;
+        font-family: inherit;
+        font-size: 12px;
+        line-height: 1.62;
+        color: var(--bone);
+        overflow-x: auto;
+        scrollbar-width: thin;
+        scrollbar-color: var(--frame-strong) transparent;
+      }
+      .code-panel [hidden] {
+        display: none;
+      }
+
+      .t-acc {
+        color: var(--accent);
+      }
+      .t-dim {
+        color: var(--soft);
+      }
+      .t-mut {
+        color: var(--muted);
+      }
+      .t-ok {
+        color: var(--green);
+      }
+      .t-teal {
+        color: var(--teal);
+      }
+      .t-hi {
+        color: var(--bone);
+        font-weight: 600;
+      }
+
+      /* ===== Props Table ===== */
+      .table-wrap {
+        width: 100%;
+        overflow-x: auto;
+      }
+      table.data-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 11.5px;
+        line-height: 1.5;
+        text-align: left;
+      }
+      table.data-table th {
+        padding: 10px 14px;
+        font-size: 10px;
+        font-weight: 600;
+        letter-spacing: 0.16em;
+        text-transform: uppercase;
+        color: var(--soft);
+        border-bottom: 1px solid var(--frame-strong);
+        background: rgba(0, 0, 0, 0.24);
+        white-space: nowrap;
+      }
+      table.data-table td {
+        padding: 10px 14px;
+        border-bottom: 1px solid var(--frame);
+        color: var(--muted);
+        vertical-align: top;
+      }
+      table.data-table tr:last-child td {
+        border-bottom: 0;
+      }
+      table.data-table tbody tr:hover {
+        background: rgba(239, 231, 215, 0.025);
+      }
+      table.data-table code {
+        font-family: inherit;
+        color: var(--bone);
+        background: rgba(239, 231, 215, 0.05);
+        border: 1px solid var(--frame);
+        padding: 1px 5px;
+        border-radius: 4px;
+        font-size: 11px;
+        white-space: nowrap;
+      }
+      .prop-name {
+        color: var(--accent);
+        font-weight: 600;
+        white-space: nowrap;
+      }
+      .tag-reactive {
+        display: inline-block;
+        font-size: 9.5px;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+        color: #a9dca8;
+        border: 1px solid rgba(111, 191, 115, 0.28);
+        background: rgba(111, 191, 115, 0.08);
+        padding: 1px 6px;
+        border-radius: 4px;
+        white-space: nowrap;
+      }
+      .tag-mount {
+        display: inline-block;
+        font-size: 9.5px;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+        color: var(--soft);
+        border: 1px solid var(--frame);
+        background: rgba(239, 231, 215, 0.03);
+        padding: 1px 6px;
+        border-radius: 4px;
+        white-space: nowrap;
+      }
+
+      /* ===== Compatibility & Runtime Grid ===== */
+      .two-col {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 18px;
+      }
+      .panel-pad {
+        padding: 14px 16px;
+        font-size: 11.5px;
+        line-height: 1.6;
+        color: var(--muted);
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+      .panel-pad strong {
+        color: var(--bone);
+        font-weight: 600;
+      }
+      .panel-pad code {
+        font-family: inherit;
+        color: var(--bone);
+        background: rgba(239, 231, 215, 0.05);
+        border: 1px solid var(--frame);
+        padding: 1px 5px;
+        border-radius: 4px;
+        font-size: 11px;
+      }
+      .compat-yes {
+        color: var(--green);
+        font-weight: 600;
+      }
+      .compat-no {
+        color: var(--soft);
+      }
+
+      .priority-list {
+        list-style: none;
+        display: flex;
+        flex-direction: column;
+        gap: 7px;
+      }
+      .priority-list li {
+        display: flex;
+        align-items: baseline;
+        gap: 10px;
+      }
+      .prio-num {
+        color: var(--accent);
+        font-weight: 700;
+        flex: 0 0 18px;
+      }
+
+      /* ===== Footer ===== */
+      .footnote {
+        display: flex;
+        gap: 8px 14px;
+        align-items: center;
+        flex-wrap: wrap;
+        font-size: 11px;
+        color: var(--soft);
+        letter-spacing: 0.03em;
+        padding-top: 16px;
+        border-top: 1px solid var(--frame);
+      }
+      .footnote code {
+        font-family: inherit;
+        color: var(--muted);
+        background: rgba(5, 7, 21, 0.6);
+        border: 1px solid var(--frame);
+        padding: 1px 6px;
+        border-radius: 3px;
+        font-size: 10.5px;
+      }
+      .footnote .sep {
+        color: rgba(239, 231, 215, 0.18);
+      }
+      .footnote a {
+        color: var(--muted);
+        text-decoration: none;
+        border-bottom: 1px dotted var(--soft);
+        transition: color 0.15s;
+      }
+      .footnote a:hover,
+      .footnote a:focus-visible {
+        color: var(--bone);
+        outline: none;
+      }
+
+      .sr-only {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        margin: -1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        white-space: nowrap;
+        border: 0;
+      }
+
+      /* ===== Responsive ===== */
+      @media (max-width: 980px) {
+        .hero,
+        .two-col {
+          grid-template-columns: 1fr;
+          gap: 22px;
+        }
+        .install-wrap,
+        .ticks {
+          max-width: 100%;
+        }
+        h1.headline {
+          max-width: 28ch;
+        }
+      }
+
+      @media (max-width: 560px) {
+        .stage {
+          padding: 14px 14px 22px;
+          gap: 20px;
+        }
+        .brand {
+          font-size: 17px;
+          gap: 7px;
+        }
+        .brand-tag {
+          display: none;
+        }
+        .links {
+          width: 100%;
+          justify-content: space-between;
+          gap: 2px;
+        }
+        .link {
+          padding: 5px 6px;
+          font-size: 11px;
+        }
+        .badge {
+          font-size: 9.5px;
+          letter-spacing: 0.14em;
+          padding: 4px 10px;
+        }
+        h1.headline {
+          font-size: 24px;
+        }
+        .ticks {
+          grid-template-columns: 1fr;
+          gap: 9px;
+        }
+        .terminal-bar .label {
+          display: none;
+        }
+        .viewer-stage {
+          height: 260px;
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .shoot {
+          animation: none !important;
+        }
+        .gb-abbr,
+        .gb-full,
+        .link,
+        .copy,
+        .spec-tab,
+        .pill {
+          transition: none !important;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <canvas class="stars" aria-hidden="true"></canvas>
+    <span class="shoot" aria-hidden="true"></span>
+    <span class="shoot b" aria-hidden="true"></span>
+
+    <div class="stage">
+      <header class="top">
+        <div class="brand">
+          <a class="gb-link" href="https://georgebuilds.com" aria-label="georgebuilds home">
+            <span class="gb-abbr">gb</span><span class="gb-full">georgebuilds</span>
+          </a>
+          <span class="brand-sep" aria-hidden="true">/</span>
+          <span>livewire-molecule<span class="glyph">.</span></span>
+          <span class="brand-tag">v2.2.0 · livewire 4 · mit</span>
+        </div>
+
+        <nav class="links" aria-label="primary">
+          <a class="link" href="#usage">usage</a>
+          <a class="link" href="#props">props</a>
+          <a class="link" href="#compat">matrix</a>
+          <a class="link" href="https://github.com/georgebuilds/livewire-molecule" target="_blank" rel="noopener">github</a>
+          <a class="link" href="https://packagist.org/packages/georgebuilds/livewire-molecule" target="_blank" rel="noopener">packagist</a>
+          <a class="link" href="llms.txt">llms.txt</a>
+        </nav>
+      </header>
+
+      <main class="ref-stack">
+        <!-- Hero + Interactive Specimen -->
+        <section class="hero" aria-labelledby="hero-title">
+          <div class="pitch">
+            <span class="badge">php 8.2-8.5 · laravel 11-13 · livewire 4.3+</span>
+
+            <h1 class="headline" id="hero-title">
+              3D molecules in Blade, <em>reactive out of the box.</em>
+            </h1>
+
+            <p class="lede">
+              <strong>livewire-molecule</strong> gives Laravel apps a drop-in <code>&lt;livewire:molecule /&gt;</code>
+              component powered by 3Dmol.js. Pass a SMILES string, InChI, RCSB PDB ID, PubChem CID, or raw SDF and get
+              server-cached resolution with WebGL rendering.
+            </p>
+
+            <div class="install-wrap">
+              <div class="panel" role="region" aria-label="install livewire-molecule">
+                <div class="terminal-bar">
+                  <span class="dot" aria-hidden="true"></span>
+                  <span class="dot" aria-hidden="true"></span>
+                  <span class="dot" aria-hidden="true"></span>
+                  <span class="label">~ install</span>
+                  <div class="tool-toggle" role="tablist" aria-label="install command">
+                    <button
+                      type="button"
+                      role="tab"
+                      id="install-tab-composer"
+                      aria-selected="true"
+                      aria-controls="install-cmd"
+                      data-install="composer"
+                    >
+                      composer
+                    </button>
+                    <button
+                      type="button"
+                      role="tab"
+                      id="install-tab-config"
+                      aria-selected="false"
+                      aria-controls="install-cmd"
+                      tabindex="-1"
+                      data-install="config"
+                    >
+                      config
+                    </button>
+                    <button
+                      type="button"
+                      role="tab"
+                      id="install-tab-views"
+                      aria-selected="false"
+                      aria-controls="install-cmd"
+                      tabindex="-1"
+                      data-install="views"
+                    >
+                      views
+                    </button>
+                  </div>
+                </div>
+                <div class="terminal-body">
+                  <span class="prompt" aria-hidden="true">$</span>
+                  <div class="cmd-scroll">
+                    <code class="cmd" id="install-cmd">composer require georgebuilds/livewire-molecule</code>
+                  </div>
+                  <button class="copy" type="button" data-copy-target="install-cmd">copy</button>
+                </div>
+              </div>
+              <p class="install-note" id="install-note">
+                auto-discovered service provider<span class="dot-sep">·</span>Livewire 3.x apps can install <code>^2.0.2</code>
+              </p>
+            </div>
+
+            <ul class="ticks">
+              <li class="tick">
+                <div><strong>5 structure inputs:</strong> <span><code>sdf</code>, <code>pdb</code>, <code>pubchem-cid</code>, <code>smiles</code>, and <code>inchi</code></span></div>
+              </li>
+              <li class="tick">
+                <div><strong>6 render styles:</strong> <span><code>stick</code>, <code>sphere</code>, <code>ball-and-stick</code>, <code>cartoon</code>, <code>line</code>, <code>cross</code></span></div>
+              </li>
+              <li class="tick">
+                <div><strong>3 display modes:</strong> <span><code>interactive</code>, <code>rotating</code>, and <code>static</code></span></div>
+              </li>
+              <li class="tick">
+                <div><strong>Reactive props:</strong> <span>bind parent state with <code>#[Reactive]</code> or call <code>refresh()</code></span></div>
+              </li>
+              <li class="tick">
+                <div><strong>Cached lookups:</strong> <span>24h Laravel cache default plus PubChem 3D-to-2D fallback</span></div>
+              </li>
+              <li class="tick">
+                <div><strong>CSP-ready script:</strong> <span>override <code>script_url</code> or set <code>null</code> when bundling via Vite</span></div>
+              </li>
+            </ul>
+          </div>
+
+          <aside class="specimen-wrap" aria-label="interactive molecule showcase">
+            <div class="panel">
+              <span class="bracket tl" aria-hidden="true"></span>
+              <span class="bracket tr" aria-hidden="true"></span>
+              <span class="bracket bl" aria-hidden="true"></span>
+              <span class="bracket br" aria-hidden="true"></span>
+
+              <div class="terminal-bar">
+                <span class="dot" aria-hidden="true"></span>
+                <span class="dot" aria-hidden="true"></span>
+                <span class="dot" aria-hidden="true"></span>
+                <span class="label">livewire:molecule specimen</span>
+                <span class="specimen-meta">
+                  <span class="ok-dot" aria-hidden="true"></span>
+                  <span id="renderer-badge">loading 3d</span>
+                </span>
+              </div>
+
+              <div class="spec-tabs" role="tablist" aria-label="molecule presets">
+                <button type="button" class="spec-tab" role="tab" aria-selected="true" data-preset="aspirin">
+                  Aspirin
+                </button>
+                <button type="button" class="spec-tab" role="tab" aria-selected="false" tabindex="-1" data-preset="caffeine">
+                  Caffeine
+                </button>
+                <button type="button" class="spec-tab" role="tab" aria-selected="false" tabindex="-1" data-preset="ethanol">
+                  Ethanol
+                </button>
+                <button type="button" class="spec-tab" role="tab" aria-selected="false" tabindex="-1" data-preset="benzene">
+                  Benzene
+                </button>
+              </div>
+
+              <div class="controls-bar">
+                <div class="ctrl-group" role="group" aria-label="visualization style">
+                  <span class="ctrl-label">style</span>
+                  <button type="button" class="pill" data-style="ball-and-stick" aria-pressed="true">ball-and-stick</button>
+                  <button type="button" class="pill" data-style="stick" aria-pressed="false">stick</button>
+                  <button type="button" class="pill" data-style="sphere" aria-pressed="false">sphere</button>
+                  <button type="button" class="pill" data-style="line" aria-pressed="false">line</button>
+                  <button type="button" class="pill" data-style="cross" aria-pressed="false">cross</button>
+                </div>
+                <div class="ctrl-group" role="group" aria-label="display mode">
+                  <span class="ctrl-label">mode</span>
+                  <button type="button" class="pill" data-mode="rotating" aria-pressed="true">rotating</button>
+                  <button type="button" class="pill" data-mode="interactive" aria-pressed="false">interactive</button>
+                  <button type="button" class="pill" data-mode="static" aria-pressed="false">static</button>
+                </div>
+              </div>
+
+              <div class="viewer-stage">
+                <div class="viewer-overlay">
+                  <span class="viewer-title" id="mol-title">Aspirin</span>
+                  <span class="viewer-formula" id="mol-formula">C9H8O4 · PubChem CID 2244</span>
+                </div>
+                <div id="dmol-container" aria-label="3D molecular viewer"></div>
+                <canvas id="fallback-canvas" aria-label="3D molecular canvas preview"></canvas>
+                <span class="viewer-hint" id="viewer-hint">auto-rotating on Y axis</span>
+              </div>
+
+              <div class="spec-cmdbar">
+                <span class="prompt" aria-hidden="true">&gt;</span>
+                <div class="cmd-scroll">
+                  <code class="cmd blade-tag" id="blade-snippet">&lt;livewire:molecule pubchem-cid="2244" style="ball-and-stick" mode="rotating" /&gt;</code>
+                </div>
+                <button class="copy" type="button" data-copy-target="blade-snippet">copy</button>
+              </div>
+
+              <div class="spec-foot">
+                <span id="mol-meta">21 atoms, 21 bonds · embedded PubChem 3D SDF conformer</span>
+                <span>default style: <code>stick</code> · default mode: <code>interactive</code></span>
+              </div>
+            </div>
+          </aside>
+        </section>
+
+        <!-- Usage & Configuration -->
+        <section id="usage" aria-labelledby="usage-heading">
+          <div class="section-head">
+            <h2 class="section-title" id="usage-heading">Usage &amp; Configuration</h2>
+            <span class="section-sub">Blade tags, reactive parent bindings, and 3Dmol.js passthrough options</span>
+          </div>
+
+          <div class="panel code-panel">
+            <div class="spec-tabs" role="tablist" aria-label="usage examples">
+              <button type="button" class="spec-tab" role="tab" id="utab-basic" aria-selected="true" aria-controls="upanel-basic">
+                input formats
+              </button>
+              <button type="button" class="spec-tab" role="tab" id="utab-reactive" aria-selected="false" aria-controls="upanel-reactive" tabindex="-1">
+                reactive parent
+              </button>
+              <button type="button" class="spec-tab" role="tab" id="utab-options" aria-selected="false" aria-controls="upanel-options" tabindex="-1">
+                3dmol &amp; csp config
+              </button>
+            </div>
+
+            <div id="upanel-basic" role="tabpanel" aria-labelledby="utab-basic">
+              <div class="spec-cmdbar">
+                <span class="prompt" aria-hidden="true">blade</span>
+                <div class="cmd-scroll"><code class="cmd">resources/views/molecules.blade.php</code></div>
+                <button class="copy" type="button" data-copy-target="code-basic">copy</button>
+              </div>
+              <pre><code id="code-basic"><span class="t-dim">{{-- From SMILES notation (converted via NCI CACTUS) --}}</span>
+<span class="t-teal">&lt;livewire:molecule</span> <span class="t-acc">smiles</span>=<span class="t-ok">"CCO"</span> <span class="t-teal">/&gt;</span>
+
+<span class="t-dim">{{-- From RCSB PDB ID with cartoon protein style --}}</span>
+<span class="t-teal">&lt;livewire:molecule</span> <span class="t-acc">pdb</span>=<span class="t-ok">"1CRN"</span> <span class="t-acc">style</span>=<span class="t-ok">"cartoon"</span> <span class="t-teal">/&gt;</span>
+
+<span class="t-dim">{{-- From PubChem CID (requests 3D SDF with 2D fallback on 404) --}}</span>
+<span class="t-teal">&lt;livewire:molecule</span> <span class="t-acc">pubchem-cid</span>=<span class="t-ok">"2244"</span> <span class="t-acc">style</span>=<span class="t-ok">"ball-and-stick"</span> <span class="t-acc">mode</span>=<span class="t-ok">"rotating"</span> <span class="t-teal">/&gt;</span>
+
+<span class="t-dim">{{-- From InChI --}}</span>
+<span class="t-teal">&lt;livewire:molecule</span> <span class="t-acc">inchi</span>=<span class="t-ok">"InChI=1S/C2H6O/c1-2-3/h3H,2H2,1H3"</span> <span class="t-teal">/&gt;</span>
+
+<span class="t-dim">{{-- From raw SDF data (avoids external server HTTP requests) --}}</span>
+<span class="t-teal">&lt;livewire:molecule</span> <span class="t-acc">:sdf</span>=<span class="t-ok">"$sdfContent"</span> <span class="t-acc">background-color</span>=<span class="t-ok">"#0a0f24"</span> <span class="t-acc">width</span>=<span class="t-ok">"500px"</span> <span class="t-acc">height</span>=<span class="t-ok">"360px"</span> <span class="t-teal">/&gt;</span></code></pre>
+            </div>
+
+            <div id="upanel-reactive" role="tabpanel" aria-labelledby="utab-reactive" hidden>
+              <div class="spec-cmdbar">
+                <span class="prompt" aria-hidden="true">livewire</span>
+                <div class="cmd-scroll"><code class="cmd">resources/views/livewire/molecule-explorer.blade.php</code></div>
+                <button class="copy" type="button" data-copy-target="code-reactive">copy</button>
+              </div>
+              <pre><code id="code-reactive"><span class="t-dim">{{-- Parent component binds reactive identifier, style, and mode props --}}</span>
+<span class="t-teal">&lt;div&gt;</span>
+    <span class="t-teal">&lt;select</span> <span class="t-acc">wire:model.live</span>=<span class="t-ok">"currentSmiles"</span><span class="t-teal">&gt;</span>
+        <span class="t-teal">&lt;option</span> <span class="t-acc">value</span>=<span class="t-ok">"CCO"</span><span class="t-teal">&gt;</span>Ethanol<span class="t-teal">&lt;/option&gt;</span>
+        <span class="t-teal">&lt;option</span> <span class="t-acc">value</span>=<span class="t-ok">"CC(=O)O"</span><span class="t-teal">&gt;</span>Acetic Acid<span class="t-teal">&lt;/option&gt;</span>
+        <span class="t-teal">&lt;option</span> <span class="t-acc">value</span>=<span class="t-ok">"c1ccccc1"</span><span class="t-teal">&gt;</span>Benzene<span class="t-teal">&lt;/option&gt;</span>
+    <span class="t-teal">&lt;/select&gt;</span>
+
+    <span class="t-teal">&lt;select</span> <span class="t-acc">wire:model.live</span>=<span class="t-ok">"style"</span><span class="t-teal">&gt;</span>
+        <span class="t-teal">&lt;option</span> <span class="t-acc">value</span>=<span class="t-ok">"stick"</span><span class="t-teal">&gt;</span>Stick<span class="t-teal">&lt;/option&gt;</span>
+        <span class="t-teal">&lt;option</span> <span class="t-acc">value</span>=<span class="t-ok">"ball-and-stick"</span><span class="t-teal">&gt;</span>Ball and Stick<span class="t-teal">&lt;/option&gt;</span>
+        <span class="t-teal">&lt;option</span> <span class="t-acc">value</span>=<span class="t-ok">"sphere"</span><span class="t-teal">&gt;</span>Sphere<span class="t-teal">&lt;/option&gt;</span>
+    <span class="t-teal">&lt;/select&gt;</span>
+
+    <span class="t-teal">&lt;livewire:molecule</span>
+        <span class="t-acc">:smiles</span>=<span class="t-ok">"$currentSmiles"</span>
+        <span class="t-acc">:style</span>=<span class="t-ok">"$style"</span>
+        <span class="t-acc">:mode</span>=<span class="t-ok">"$mode"</span>
+    <span class="t-teal">/&gt;</span>
+<span class="t-teal">&lt;/div&gt;</span></code></pre>
+            </div>
+
+            <div id="upanel-options" role="tabpanel" aria-labelledby="utab-options" hidden>
+              <div class="spec-cmdbar">
+                <span class="prompt" aria-hidden="true">php</span>
+                <div class="cmd-scroll"><code class="cmd">config/livewire-molecule.php + Blade passthrough</code></div>
+                <button class="copy" type="button" data-copy-target="code-options">copy</button>
+              </div>
+              <pre><code id="code-options"><span class="t-dim">// config/livewire-molecule.php (publish with --tag=molecule-config)</span>
+<span class="t-acc">return</span> [
+    <span class="t-ok">'default_background'</span> =&gt; <span class="t-ok">'#ffffff'</span>,
+    <span class="t-ok">'timeout'</span> =&gt; <span class="t-hi">10</span>,
+    <span class="t-dim">// Set to null when bundling 3Dmol.js via Vite (window.$3Dmol) or strict CSP</span>
+    <span class="t-ok">'script_url'</span> =&gt; <span class="t-ok">'https://3dmol.csb.pitt.edu/build/3Dmol-min.js'</span>,
+    <span class="t-ok">'viewer_options'</span> =&gt; [],
+    <span class="t-ok">'model_options'</span> =&gt; [],
+    <span class="t-ok">'style_options'</span> =&gt; [],
+    <span class="t-ok">'cache'</span> =&gt; [
+        <span class="t-ok">'enabled'</span> =&gt; <span class="t-teal">true</span>,
+        <span class="t-ok">'ttl'</span> =&gt; <span class="t-hi">60 * 60 * 24</span>,
+        <span class="t-ok">'prefix'</span> =&gt; <span class="t-ok">'molecule_'</span>,
+    ],
+];
+
+<span class="t-dim">{{-- Per-component 3Dmol.js overrides --}}</span>
+<span class="t-teal">&lt;livewire:molecule</span>
+    <span class="t-acc">smiles</span>=<span class="t-ok">"CCO"</span>
+    <span class="t-acc">:viewer-options</span>=<span class="t-ok">"['backgroundAlpha' =&gt; 0.0, 'disableFog' =&gt; true]"</span>
+    <span class="t-acc">:model-options</span>=<span class="t-ok">"['keepH' =&gt; true]"</span>
+    <span class="t-acc">:style-options</span>=<span class="t-ok">"['stick' =&gt; ['radius' =&gt; 0.2]]"</span>
+<span class="t-teal">/&gt;</span></code></pre>
+            </div>
+          </div>
+        </section>
+
+        <!-- Component Props Reference -->
+        <section id="props" aria-labelledby="props-heading">
+          <div class="section-head">
+            <h2 class="section-title" id="props-heading">Component Props</h2>
+            <span class="section-sub">All 13 props declared on <code>GeorgeBuilds\Molecule\Components\Molecule</code></span>
+          </div>
+
+          <div class="panel">
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Prop</th>
+                    <th>Type</th>
+                    <th>Default</th>
+                    <th>Updates</th>
+                    <th>Description</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td class="prop-name">smiles</td>
+                    <td><code>?string</code></td>
+                    <td><code>null</code></td>
+                    <td><span class="tag-reactive">#[Reactive]</span></td>
+                    <td>SMILES string converted to 3D SDF via NCI CACTUS.</td>
+                  </tr>
+                  <tr>
+                    <td class="prop-name">inchi</td>
+                    <td><code>?string</code></td>
+                    <td><code>null</code></td>
+                    <td><span class="tag-reactive">#[Reactive]</span></td>
+                    <td>InChI string converted to 3D SDF via NCI CACTUS.</td>
+                  </tr>
+                  <tr>
+                    <td class="prop-name">pdb</td>
+                    <td><code>?string</code></td>
+                    <td><code>null</code></td>
+                    <td><span class="tag-reactive">#[Reactive]</span></td>
+                    <td>RCSB PDB ID (for example <code>1CRN</code>), fetched from <code>files.rcsb.org</code>.</td>
+                  </tr>
+                  <tr>
+                    <td class="prop-name">pubchem-cid</td>
+                    <td><code>?string</code></td>
+                    <td><code>null</code></td>
+                    <td><span class="tag-reactive">#[Reactive]</span></td>
+                    <td>PubChem CID (<code>$pubchemCid</code>); requests 3D SDF with automatic 2D fallback on HTTP 404.</td>
+                  </tr>
+                  <tr>
+                    <td class="prop-name">sdf</td>
+                    <td><code>?string</code></td>
+                    <td><code>null</code></td>
+                    <td><span class="tag-reactive">#[Reactive]</span></td>
+                    <td>Raw SDF payload rendered directly without outbound HTTP calls.</td>
+                  </tr>
+                  <tr>
+                    <td class="prop-name">mode</td>
+                    <td><code>?string</code></td>
+                    <td><code>'interactive'</code></td>
+                    <td><span class="tag-reactive">#[Reactive]</span></td>
+                    <td><code>'interactive'</code>, <code>'rotating'</code> (Y-axis spin), or <code>'static'</code>.</td>
+                  </tr>
+                  <tr>
+                    <td class="prop-name">style</td>
+                    <td><code>?string</code></td>
+                    <td><code>'stick'</code></td>
+                    <td><span class="tag-reactive">#[Reactive]</span></td>
+                    <td><code>'stick'</code>, <code>'sphere'</code>, <code>'ball-and-stick'</code>, <code>'cartoon'</code>, <code>'line'</code>, or <code>'cross'</code>.</td>
+                  </tr>
+                  <tr>
+                    <td class="prop-name">background-color</td>
+                    <td><code>?string</code></td>
+                    <td><code>'#ffffff'</code></td>
+                    <td><span class="tag-mount">mount</span></td>
+                    <td>Viewer CSS background color (defaults to <code>livewire-molecule.default_background</code>).</td>
+                  </tr>
+                  <tr>
+                    <td class="prop-name">width</td>
+                    <td><code>?string</code></td>
+                    <td><code>'100%'</code></td>
+                    <td><span class="tag-reactive">#[Reactive]</span></td>
+                    <td>Container CSS width; triggers <code>viewer.resize()</code> on change.</td>
+                  </tr>
+                  <tr>
+                    <td class="prop-name">height</td>
+                    <td><code>?string</code></td>
+                    <td><code>'400px'</code></td>
+                    <td><span class="tag-reactive">#[Reactive]</span></td>
+                    <td>Container CSS height; triggers <code>viewer.resize()</code> on change.</td>
+                  </tr>
+                  <tr>
+                    <td class="prop-name">viewer-options</td>
+                    <td><code>array</code></td>
+                    <td><code>[]</code></td>
+                    <td><span class="tag-mount">mount</span></td>
+                    <td>Merged over <code>viewer_options</code> config and forwarded to <code>$3Dmol.createViewer()</code>.</td>
+                  </tr>
+                  <tr>
+                    <td class="prop-name">model-options</td>
+                    <td><code>array</code></td>
+                    <td><code>[]</code></td>
+                    <td><span class="tag-mount">mount</span></td>
+                    <td>Merged over <code>model_options</code> config and forwarded to <code>viewer.addModel()</code>.</td>
+                  </tr>
+                  <tr>
+                    <td class="prop-name">style-options</td>
+                    <td><code>array</code></td>
+                    <td><code>[]</code></td>
+                    <td><span class="tag-mount">mount</span></td>
+                    <td>Merged over <code>style_options</code> config and deep-merged into <code>viewer.setStyle()</code>.</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- Compatibility Matrix & Resolution Notes -->
+        <section id="compat" aria-labelledby="compat-heading">
+          <div class="section-head">
+            <h2 class="section-title" id="compat-heading">Compatibility Matrix &amp; Runtime</h2>
+            <span class="section-sub">Tested on every PR across PHPStan level 10, Pest, and Laravel Pint</span>
+          </div>
+
+          <div class="two-col">
+            <div class="panel">
+              <div class="terminal-bar">
+                <span class="dot" aria-hidden="true"></span>
+                <span class="dot" aria-hidden="true"></span>
+                <span class="dot" aria-hidden="true"></span>
+                <span class="label">ci test matrix (11 jobs)</span>
+              </div>
+              <div class="table-wrap">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th>Laravel</th>
+                      <th>PHP 8.2</th>
+                      <th>PHP 8.3</th>
+                      <th>PHP 8.4</th>
+                      <th>PHP 8.5</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td><strong>Laravel 11</strong> (<code>^11.0</code>)</td>
+                      <td class="compat-yes">yes</td>
+                      <td class="compat-yes">yes</td>
+                      <td class="compat-yes">yes</td>
+                      <td class="compat-yes">yes</td>
+                    </tr>
+                    <tr>
+                      <td><strong>Laravel 12</strong> (<code>^12.0</code>)</td>
+                      <td class="compat-yes">yes</td>
+                      <td class="compat-yes">yes</td>
+                      <td class="compat-yes">yes</td>
+                      <td class="compat-yes">yes</td>
+                    </tr>
+                    <tr>
+                      <td><strong>Laravel 13</strong> (<code>^13.0</code>)</td>
+                      <td class="compat-no">n/a</td>
+                      <td class="compat-yes">yes</td>
+                      <td class="compat-yes">yes</td>
+                      <td class="compat-yes">yes</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <div class="panel-pad">
+                <p>
+                  <strong>Livewire:</strong> requires <code>livewire/livewire: ^4.3</code> (Alpine.js is included with
+                  Livewire). Projects on Livewire 3.x can install <code>georgebuilds/livewire-molecule:^2.0.2</code>.
+                </p>
+              </div>
+            </div>
+
+            <div class="panel">
+              <div class="terminal-bar">
+                <span class="dot" aria-hidden="true"></span>
+                <span class="dot" aria-hidden="true"></span>
+                <span class="dot" aria-hidden="true"></span>
+                <span class="label">resolution priority &amp; external hosts</span>
+              </div>
+              <div class="panel-pad">
+                <p>When multiple input props are passed, <code>resolveMoleculeData()</code> checks them in order:</p>
+                <ol class="priority-list">
+                  <li><span class="prio-num">1.</span><span><code>sdf</code>: raw inline data (zero outbound HTTP requests)</span></li>
+                  <li><span class="prio-num">2.</span><span><code>pdb</code>: fetched from <code>files.rcsb.org</code></span></li>
+                  <li><span class="prio-num">3.</span><span><code>pubchem-cid</code>: 3D SDF from <code>pubchem.ncbi.nlm.nih.gov</code> with 2D fallback</span></li>
+                  <li><span class="prio-num">4.</span><span><code>smiles</code>: converted to 3D SDF via <code>cactus.nci.nih.gov</code></span></li>
+                  <li><span class="prio-num">5.</span><span><code>inchi</code>: converted to 3D SDF via <code>cactus.nci.nih.gov</code></span></li>
+                </ol>
+                <p>
+                  Call the public <code>refresh()</code> Livewire action to re-resolve on demand. Browser rendering loads
+                  <code>3dmol.csb.pitt.edu/build/3Dmol-min.js</code> by default, or set <code>script_url</code> to a
+                  local path or <code>null</code> for self-bundled setups.
+                </p>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <footer class="footnote">
+        <span>php <code>^8.2</code> · laravel <code>11-13</code> · livewire <code>^4.3</code></span>
+        <span class="sep" aria-hidden="true">·</span>
+        <span>3dmol.js (bsd-3-clause runtime)</span>
+        <span class="sep" aria-hidden="true">·</span>
+        <span><a href="https://github.com/georgebuilds/livewire-molecule" target="_blank" rel="noopener">github</a></span>
+        <span class="sep" aria-hidden="true">·</span>
+        <span><a href="https://packagist.org/packages/georgebuilds/livewire-molecule" target="_blank" rel="noopener">packagist</a></span>
+        <span class="sep" aria-hidden="true">·</span>
+        <span><a href="llms.txt">llms.txt</a></span>
+        <span class="sep" aria-hidden="true">·</span>
+        <span><a href="https://github.com/georgebuilds/livewire-molecule/blob/main/LICENSE" target="_blank" rel="noopener">mit license</a></span>
+        <span class="sep" aria-hidden="true">·</span>
+        <span><a href="https://georgebuilds.com">georgebuilds</a></span>
+      </footer>
+    </div>
+
+    <div class="sr-only" id="live-status" aria-live="polite" aria-atomic="true"></div>
+
+    <script>
+      // ===== STARFIELD CANVAS =====
+      (() => {
+        const canvas = document.querySelector('canvas.stars');
+        if (!canvas) return;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return;
+
+        const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        let width = 0;
+        let height = 0;
+        let stars = [];
+        let rafId = null;
+
+        function buildStars() {
+          const dpr = Math.min(window.devicePixelRatio || 1, 2);
+          width = Math.max(window.innerWidth || 1440, 320);
+          height = Math.max(window.innerHeight || 900, 480);
+          canvas.width = Math.round(width * dpr);
+          canvas.height = Math.round(height * dpr);
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+          let seed = 7331;
+          const rand = () => {
+            seed = (seed * 1664525 + 1013904223) >>> 0;
+            return seed / 4294967296;
+          };
+
+          stars = [];
+          const count = Math.min(140, Math.max(85, Math.round((width * height) / 11000)));
+          for (let i = 0; i < count; i++) {
+            const big = rand() < 0.09;
+            stars.push({
+              x: rand() * width,
+              y: Math.pow(rand(), 1.38) * height * 0.9,
+              r: big ? 1.15 + rand() * 0.65 : 0.45 + rand() * 0.65,
+              baseAlpha: 0.22 + rand() * 0.52,
+              speed: 0.5 + rand() * 1.1,
+              phase: rand() * Math.PI * 2,
+              color: big ? '#ffeed0' : '#efe7d7',
+            });
+          }
+        }
+
+        function draw(ts) {
+          ctx.clearRect(0, 0, width, height);
+          const t = (ts || 0) * 0.001;
+          for (let i = 0; i < stars.length; i++) {
+            const s = stars[i];
+            const wave = reducedMotion ? 1 : 0.62 + 0.38 * Math.sin(t * s.speed + s.phase);
+            ctx.globalAlpha = s.baseAlpha * wave;
+            ctx.fillStyle = s.color;
+            ctx.beginPath();
+            ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.globalAlpha = 1;
+          if (!reducedMotion) {
+            rafId = requestAnimationFrame(draw);
+          }
+        }
+
+        buildStars();
+        draw(0);
+
+        let resizeTimer = null;
+        window.addEventListener('resize', () => {
+          clearTimeout(resizeTimer);
+          resizeTimer = setTimeout(() => {
+            buildStars();
+            if (reducedMotion) draw(0);
+          }, 120);
+        });
+
+        document.addEventListener('visibilitychange', () => {
+          if (document.hidden && rafId) {
+            cancelAnimationFrame(rafId);
+            rafId = null;
+          } else if (!document.hidden && !reducedMotion && !rafId) {
+            rafId = requestAnimationFrame(draw);
+          }
+        });
+      })();
+
+      // ===== INSTALL TABS =====
+      (() => {
+        const COMMANDS = {
+          composer: {
+            cmd: 'composer require georgebuilds/livewire-molecule',
+            note: 'auto-discovered service provider<span class="dot-sep">·</span>Livewire 3.x apps can install <code>^2.0.2</code>',
+          },
+          config: {
+            cmd: 'php artisan vendor:publish --tag=molecule-config',
+            note: 'publishes <code>config/livewire-molecule.php</code> for cache TTL, timeout, and <code>script_url</code>',
+          },
+          views: {
+            cmd: 'php artisan vendor:publish --tag=molecule-views',
+            note: 'publishes Blade views to <code>resources/views/vendor/livewire-molecule</code>',
+          },
+        };
+
+        const tabs = Array.from(document.querySelectorAll('[data-install]'));
+        const cmdEl = document.getElementById('install-cmd');
+        const noteEl = document.getElementById('install-note');
+        if (!tabs.length || !cmdEl || !noteEl) return;
+
+        function selectInstall(key, focusTab) {
+          const item = COMMANDS[key];
+          if (!item) return;
+          tabs.forEach((btn) => {
+            const on = btn.dataset.install === key;
+            btn.setAttribute('aria-selected', on ? 'true' : 'false');
+            btn.tabIndex = on ? 0 : -1;
+            if (on && focusTab) btn.focus();
+          });
+          cmdEl.textContent = item.cmd;
+          noteEl.innerHTML = item.note;
+        }
+
+        tabs.forEach((btn, idx) => {
+          btn.addEventListener('click', () => selectInstall(btn.dataset.install, false));
+          btn.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+              e.preventDefault();
+              const next = tabs[(idx + (e.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length];
+              selectInstall(next.dataset.install, true);
+            }
+          });
+        });
+      })();
+
+      // ===== USAGE CODE TABS =====
+      (() => {
+        const tabs = Array.from(document.querySelectorAll('.code-panel .spec-tab[role="tab"]'));
+        if (!tabs.length) return;
+
+        function activate(target, focusTab) {
+          tabs.forEach((tab) => {
+            const on = tab === target;
+            tab.setAttribute('aria-selected', on ? 'true' : 'false');
+            tab.tabIndex = on ? 0 : -1;
+            const panel = document.getElementById(tab.getAttribute('aria-controls'));
+            if (panel) panel.hidden = !on;
+            if (on && focusTab) tab.focus();
+          });
+        }
+
+        tabs.forEach((tab, idx) => {
+          tab.addEventListener('click', () => activate(tab, false));
+          tab.addEventListener('keydown', (e) => {
+            let nextIdx = null;
+            if (e.key === 'ArrowRight') nextIdx = (idx + 1) % tabs.length;
+            else if (e.key === 'ArrowLeft') nextIdx = (idx - 1 + tabs.length) % tabs.length;
+            else if (e.key === 'Home') nextIdx = 0;
+            else if (e.key === 'End') nextIdx = tabs.length - 1;
+            if (nextIdx !== null) {
+              e.preventDefault();
+              activate(tabs[nextIdx], true);
+            }
+          });
+        });
+      })();
+
+      // ===== COPY BUTTONS =====
+      (() => {
+        const live = document.getElementById('live-status');
+        document.querySelectorAll('[data-copy-target]').forEach((btn) => {
+          let timer = null;
+          btn.addEventListener('click', async () => {
+            const target = document.getElementById(btn.dataset.copyTarget);
+            if (!target) return;
+            const text = target.textContent.trim();
+            let ok = false;
+            try {
+              if (navigator.clipboard && navigator.clipboard.writeText) {
+                await navigator.clipboard.writeText(text);
+                ok = true;
+              }
+            } catch (_) {}
+            if (!ok) {
+              try {
+                const ta = document.createElement('textarea');
+                ta.value = text;
+                ta.setAttribute('readonly', '');
+                ta.style.position = 'fixed';
+                ta.style.opacity = '0';
+                document.body.appendChild(ta);
+                ta.select();
+                ok = document.execCommand('copy');
+                document.body.removeChild(ta);
+              } catch (_) {}
+            }
+            if (ok) {
+              btn.textContent = 'copied';
+              btn.classList.add('copied');
+              if (live) live.textContent = 'copied: ' + text.slice(0, 60);
+              clearTimeout(timer);
+              timer = setTimeout(() => {
+                btn.classList.remove('copied');
+                btn.textContent = 'copy';
+              }, 1400);
+            }
+          });
+        });
+      })();
+
+      // ===== INTERACTIVE MOLECULE SHOWCASE =====
+      (() => {
+        const PRESETS = {
+          aspirin: {
+            title: 'Aspirin',
+            formula: 'C9H8O4 · PubChem CID 2244',
+            attr: 'pubchem-cid="2244"',
+            meta: '21 atoms, 21 bonds · PubChem 3D SDF conformer',
+            sdf:
+              '2244\n  -OEChem-12062614583D\n\n' +
+              ' 21 21  0     0  0  0  0  0  0999 V2000\n' +
+              '    1.2333    0.5540    0.7792 O   0  0  0  0  0  0  0  0  0  0  0  0\n' +
+              '   -0.6952   -2.7148   -0.7502 O   0  0  0  0  0  0  0  0  0  0  0  0\n' +
+              '    0.7958   -2.1843    0.8685 O   0  0  0  0  0  0  0  0  0  0  0  0\n' +
+              '    1.7813    0.8105   -1.4821 O   0  0  0  0  0  0  0  0  0  0  0  0\n' +
+              '   -0.0857    0.6088    0.4403 C   0  0  0  0  0  0  0  0  0  0  0  0\n' +
+              '   -0.7927   -0.5515    0.1244 C   0  0  0  0  0  0  0  0  0  0  0  0\n' +
+              '   -0.7288    1.8464    0.4133 C   0  0  0  0  0  0  0  0  0  0  0  0\n' +
+              '   -2.1426   -0.4741   -0.2184 C   0  0  0  0  0  0  0  0  0  0  0  0\n' +
+              '   -2.0787    1.9238    0.0706 C   0  0  0  0  0  0  0  0  0  0  0  0\n' +
+              '   -2.7855    0.7636   -0.2453 C   0  0  0  0  0  0  0  0  0  0  0  0\n' +
+              '   -0.1409   -1.8536    0.1477 C   0  0  0  0  0  0  0  0  0  0  0  0\n' +
+              '    2.1094    0.6715   -0.3113 C   0  0  0  0  0  0  0  0  0  0  0  0\n' +
+              '    3.5305    0.5996    0.1635 C   0  0  0  0  0  0  0  0  0  0  0  0\n' +
+              '   -0.1851    2.7545    0.6593 H   0  0  0  0  0  0  0  0  0  0  0  0\n' +
+              '   -2.7247   -1.3605   -0.4564 H   0  0  0  0  0  0  0  0  0  0  0  0\n' +
+              '   -2.5797    2.8872    0.0506 H   0  0  0  0  0  0  0  0  0  0  0  0\n' +
+              '   -3.8374    0.8238   -0.5090 H   0  0  0  0  0  0  0  0  0  0  0  0\n' +
+              '    3.7290    1.4184    0.8593 H   0  0  0  0  0  0  0  0  0  0  0  0\n' +
+              '    4.2045    0.6969   -0.6924 H   0  0  0  0  0  0  0  0  0  0  0  0\n' +
+              '    3.7105   -0.3659    0.6426 H   0  0  0  0  0  0  0  0  0  0  0  0\n' +
+              '   -0.2555   -3.5916   -0.7337 H   0  0  0  0  0  0  0  0  0  0  0  0\n' +
+              '  1  5  1  0  0  0  0\n  1 12  1  0  0  0  0\n  2 11  1  0  0  0  0\n  2 21  1  0  0  0  0\n' +
+              '  3 11  2  0  0  0  0\n  4 12  2  0  0  0  0\n  5  6  1  0  0  0  0\n  5  7  2  0  0  0  0\n' +
+              '  6  8  2  0  0  0  0\n  6 11  1  0  0  0  0\n  7  9  1  0  0  0  0\n  7 14  1  0  0  0  0\n' +
+              '  8 10  1  0  0  0  0\n  8 15  1  0  0  0  0\n  9 10  2  0  0  0  0\n  9 16  1  0  0  0  0\n' +
+              ' 10 17  1  0  0  0  0\n 12 13  1  0  0  0  0\n 13 18  1  0  0  0  0\n 13 19  1  0  0  0  0\n' +
+              ' 13 20  1  0  0  0  0\nM  END\n$$$$',
+          },
+          caffeine: {
+            title: 'Caffeine',
+            formula: 'C8H10N4O2 · SMILES',
+            attr: 'smiles="Cn1cnc2c1c(=O)n(c(=O)n2C)C"',
+            meta: '24 atoms, 25 bonds · PubChem 3D SDF conformer',
+            sdf:
+              '2519\n  -OEChem-12062614583D\n\n' +
+              ' 24 25  0     0  0  0  0  0  0999 V2000\n' +
+              '    0.4700    2.5688    0.0006 O   0  0  0  0  0  0  0  0  0  0  0  0\n' +
+              '   -3.1271   -0.4436   -0.0003 O   0  0  0  0  0  0  0  0  0  0  0  0\n' +
+              '   -0.9686   -1.3125    0.0000 N   0  0  0  0  0  0  0  0  0  0  0  0\n' +
+              '    2.2182    0.1412   -0.0003 N   0  0  0  0  0  0  0  0  0  0  0  0\n' +
+              '   -1.3477    1.0797   -0.0001 N   0  0  0  0  0  0  0  0  0  0  0  0\n' +
+              '    1.4119   -1.9372    0.0002 N   0  0  0  0  0  0  0  0  0  0  0  0\n' +
+              '    0.8579    0.2592   -0.0008 C   0  0  0  0  0  0  0  0  0  0  0  0\n' +
+              '    0.3897   -1.0264   -0.0004 C   0  0  0  0  0  0  0  0  0  0  0  0\n' +
+              '    0.0307    1.4220   -0.0006 C   0  0  0  0  0  0  0  0  0  0  0  0\n' +
+              '   -1.9061   -0.2495   -0.0004 C   0  0  0  0  0  0  0  0  0  0  0  0\n' +
+              '    2.5032   -1.1998    0.0003 C   0  0  0  0  0  0  0  0  0  0  0  0\n' +
+              '   -1.4276   -2.6960    0.0008 C   0  0  0  0  0  0  0  0  0  0  0  0\n' +
+              '    3.1926    1.2061    0.0003 C   0  0  0  0  0  0  0  0  0  0  0  0\n' +
+              '   -2.2969    2.1881    0.0007 C   0  0  0  0  0  0  0  0  0  0  0  0\n' +
+              '    3.5163   -1.5787    0.0008 H   0  0  0  0  0  0  0  0  0  0  0  0\n' +
+              '   -1.0451   -3.1973   -0.8937 H   0  0  0  0  0  0  0  0  0  0  0  0\n' +
+              '   -2.5186   -2.7596    0.0011 H   0  0  0  0  0  0  0  0  0  0  0  0\n' +
+              '   -1.0447   -3.1963    0.8957 H   0  0  0  0  0  0  0  0  0  0  0  0\n' +
+              '    4.1992    0.7801    0.0002 H   0  0  0  0  0  0  0  0  0  0  0  0\n' +
+              '    3.0468    1.8092   -0.8992 H   0  0  0  0  0  0  0  0  0  0  0  0\n' +
+              '    3.0466    1.8083    0.9004 H   0  0  0  0  0  0  0  0  0  0  0  0\n' +
+              '   -1.8087    3.1651   -0.0003 H   0  0  0  0  0  0  0  0  0  0  0  0\n' +
+              '   -2.9322    2.1027    0.8881 H   0  0  0  0  0  0  0  0  0  0  0  0\n' +
+              '   -2.9346    2.1021   -0.8849 H   0  0  0  0  0  0  0  0  0  0  0  0\n' +
+              '  1  9  2  0  0  0  0\n  2 10  2  0  0  0  0\n  3  8  1  0  0  0  0\n  3 10  1  0  0  0  0\n' +
+              '  3 12  1  0  0  0  0\n  4  7  1  0  0  0  0\n  4 11  1  0  0  0  0\n  4 13  1  0  0  0  0\n' +
+              '  5  9  1  0  0  0  0\n  5 10  1  0  0  0  0\n  5 14  1  0  0  0  0\n  6  8  1  0  0  0  0\n' +
+              '  6 11  2  0  0  0  0\n  7  8  2  0  0  0  0\n  7  9  1  0  0  0  0\n 11 15  1  0  0  0  0\n' +
+              ' 12 16  1  0  0  0  0\n 12 17  1  0  0  0  0\n 12 18  1  0  0  0  0\n 13 19  1  0  0  0  0\n' +
+              ' 13 20  1  0  0  0  0\n 13 21  1  0  0  0  0\n 14 22  1  0  0  0  0\n 14 23  1  0  0  0  0\n' +
+              ' 14 24  1  0  0  0  0\nM  END\n$$$$',
+          },
+          ethanol: {
+            title: 'Ethanol',
+            formula: 'C2H6O · SMILES CCO',
+            attr: 'smiles="CCO"',
+            meta: '9 atoms, 8 bonds · PubChem 3D SDF conformer',
+            sdf:
+              '702\n  -OEChem-12062614583D\n\n' +
+              '  9  8  0     0  0  0  0  0  0999 V2000\n' +
+              '   -1.1712    0.2997    0.0000 O   0  0  0  0  0  0  0  0  0  0  0  0\n' +
+              '   -0.0463   -0.5665    0.0000 C   0  0  0  0  0  0  0  0  0  0  0  0\n' +
+              '    1.2175    0.2668    0.0000 C   0  0  0  0  0  0  0  0  0  0  0  0\n' +
+              '   -0.0958   -1.2120    0.8819 H   0  0  0  0  0  0  0  0  0  0  0  0\n' +
+              '   -0.0952   -1.1938   -0.8946 H   0  0  0  0  0  0  0  0  0  0  0  0\n' +
+              '    2.1050   -0.3720   -0.0177 H   0  0  0  0  0  0  0  0  0  0  0  0\n' +
+              '    1.2426    0.9307   -0.8704 H   0  0  0  0  0  0  0  0  0  0  0  0\n' +
+              '    1.2616    0.9052    0.8886 H   0  0  0  0  0  0  0  0  0  0  0  0\n' +
+              '   -1.1291    0.8364    0.8099 H   0  0  0  0  0  0  0  0  0  0  0  0\n' +
+              '  1  2  1  0  0  0  0\n  1  9  1  0  0  0  0\n  2  3  1  0  0  0  0\n  2  4  1  0  0  0  0\n' +
+              '  2  5  1  0  0  0  0\n  3  6  1  0  0  0  0\n  3  7  1  0  0  0  0\n  3  8  1  0  0  0  0\n' +
+              'M  END\n$$$$',
+          },
+          benzene: {
+            title: 'Benzene',
+            formula: 'C6H6 · SMILES c1ccccc1',
+            attr: 'smiles="c1ccccc1"',
+            meta: '12 atoms, 12 bonds · PubChem 3D SDF conformer',
+            sdf:
+              '241\n  -OEChem-12062614583D\n\n' +
+              ' 12 12  0     0  0  0  0  0  0999 V2000\n' +
+              '   -1.2131   -0.6884    0.0000 C   0  0  0  0  0  0  0  0  0  0  0  0\n' +
+              '   -1.2028    0.7064    0.0001 C   0  0  0  0  0  0  0  0  0  0  0  0\n' +
+              '   -0.0103   -1.3948    0.0000 C   0  0  0  0  0  0  0  0  0  0  0  0\n' +
+              '    0.0104    1.3948   -0.0001 C   0  0  0  0  0  0  0  0  0  0  0  0\n' +
+              '    1.2028   -0.7063    0.0000 C   0  0  0  0  0  0  0  0  0  0  0  0\n' +
+              '    1.2131    0.6884    0.0000 C   0  0  0  0  0  0  0  0  0  0  0  0\n' +
+              '   -2.1577   -1.2244    0.0000 H   0  0  0  0  0  0  0  0  0  0  0  0\n' +
+              '   -2.1393    1.2564    0.0001 H   0  0  0  0  0  0  0  0  0  0  0  0\n' +
+              '   -0.0184   -2.4809   -0.0001 H   0  0  0  0  0  0  0  0  0  0  0  0\n' +
+              '    0.0184    2.4808    0.0000 H   0  0  0  0  0  0  0  0  0  0  0  0\n' +
+              '    2.1394   -1.2563    0.0001 H   0  0  0  0  0  0  0  0  0  0  0  0\n' +
+              '    2.1577    1.2245    0.0000 H   0  0  0  0  0  0  0  0  0  0  0  0\n' +
+              '  1  2  2  0  0  0  0\n  1  3  1  0  0  0  0\n  1  7  1  0  0  0  0\n  2  4  1  0  0  0  0\n' +
+              '  2  8  1  0  0  0  0\n  3  5  2  0  0  0  0\n  3  9  1  0  0  0  0\n  4  6  2  0  0  0  0\n' +
+              '  4 10  1  0  0  0  0\n  5  6  1  0  0  0  0\n  5 11  1  0  0  0  0\n  6 12  1  0  0  0  0\n' +
+              'M  END\n$$$$',
+          },
+        };
+
+        const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const state = {
+          preset: 'aspirin',
+          style: 'ball-and-stick',
+          mode: reducedMotion ? 'interactive' : 'rotating',
+          use3Dmol: false,
+          viewer: null,
+          rotTimer: null,
+        };
+
+        const dmolEl = document.getElementById('dmol-container');
+        const fbCanvas = document.getElementById('fallback-canvas');
+        const badgeEl = document.getElementById('renderer-badge');
+        const titleEl = document.getElementById('mol-title');
+        const formulaEl = document.getElementById('mol-formula');
+        const metaEl = document.getElementById('mol-meta');
+        const hintEl = document.getElementById('viewer-hint');
+        const snippetEl = document.getElementById('blade-snippet');
+
+        const presetTabs = Array.from(document.querySelectorAll('[data-preset]'));
+        const styleBtns = Array.from(document.querySelectorAll('[data-style]'));
+        const modeBtns = Array.from(document.querySelectorAll('[data-mode]'));
+
+        function syncButtons() {
+          presetTabs.forEach((btn) => {
+            const on = btn.dataset.preset === state.preset;
+            btn.setAttribute('aria-selected', on ? 'true' : 'false');
+            btn.tabIndex = on ? 0 : -1;
+          });
+          styleBtns.forEach((btn) => {
+            btn.setAttribute('aria-pressed', btn.dataset.style === state.style ? 'true' : 'false');
+          });
+          modeBtns.forEach((btn) => {
+            btn.setAttribute('aria-pressed', btn.dataset.mode === state.mode ? 'true' : 'false');
+          });
+        }
+
+        function updateMetadata() {
+          const mol = PRESETS[state.preset];
+          titleEl.textContent = mol.title;
+          formulaEl.textContent = mol.formula;
+          metaEl.textContent = mol.meta;
+
+          const parts = [mol.attr];
+          if (state.style !== 'stick') parts.push('style="' + state.style + '"');
+          if (state.mode !== 'interactive') parts.push('mode="' + state.mode + '"');
+          snippetEl.textContent = '<livewire:molecule ' + parts.join(' ') + ' />';
+
+          if (state.mode === 'rotating') {
+            hintEl.textContent = 'auto-rotating on Y axis';
+          } else if (state.mode === 'static') {
+            hintEl.textContent = 'static mode (pointer locked)';
+          } else {
+            hintEl.textContent = 'drag to orbit · scroll to zoom';
+          }
+        }
+
+        // ===== SDF PARSER + 3D CANVAS FALLBACK RENDERER =====
+        const CPK = {
+          C: { fill: '#9aa4b8', hi: '#d6deec', r: 0.76 },
+          O: { fill: '#e05d53', hi: '#ff9d95', r: 0.70 },
+          N: { fill: '#5b8def', hi: '#a6c2ff', r: 0.72 },
+          H: { fill: '#efe7d7', hi: '#ffffff', r: 0.46 },
+        };
+
+        function parseSdf(sdf) {
+          const lines = sdf.split('\n');
+          const counts = lines[3] || '';
+          const atomCount = parseInt(counts.slice(0, 3).trim(), 10) || 0;
+          const bondCount = parseInt(counts.slice(3, 6).trim(), 10) || 0;
+          const atoms = [];
+          const bonds = [];
+
+          let cx = 0;
+          let cy = 0;
+          let cz = 0;
+          for (let i = 0; i < atomCount; i++) {
+            const line = lines[4 + i] || '';
+            const x = parseFloat(line.slice(0, 10));
+            const y = parseFloat(line.slice(10, 20));
+            const z = parseFloat(line.slice(20, 30));
+            const el = line.slice(31, 34).trim() || 'C';
+            atoms.push({ x, y, z, el });
+            cx += x;
+            cy += y;
+            cz += z;
+          }
+          if (atomCount > 0) {
+            cx /= atomCount;
+            cy /= atomCount;
+            cz /= atomCount;
+          }
+          let maxDist = 1;
+          for (const a of atoms) {
+            a.x -= cx;
+            a.y -= cy;
+            a.z -= cz;
+            const d = Math.hypot(a.x, a.y, a.z);
+            if (d > maxDist) maxDist = d;
+          }
+          for (let i = 0; i < bondCount; i++) {
+            const line = lines[4 + atomCount + i] || '';
+            const a = parseInt(line.slice(0, 3).trim(), 10) - 1;
+            const b = parseInt(line.slice(3, 6).trim(), 10) - 1;
+            const order = parseInt(line.slice(6, 9).trim(), 10) || 1;
+            if (a >= 0 && b >= 0 && a < atomCount && b < atomCount) {
+              bonds.push({ a, b, order });
+            }
+          }
+          return { atoms, bonds, radius: maxDist };
+        }
+
+        const parsedCache = {};
+        Object.keys(PRESETS).forEach((k) => {
+          parsedCache[k] = parseSdf(PRESETS[k].sdf);
+        });
+
+        const fb = {
+          rotX: 0.38,
+          rotY: -0.55,
+          zoom: 1.0,
+          dragging: false,
+          lastX: 0,
+          lastY: 0,
+          raf: null,
+        };
+
+        function drawFallback() {
+          if (state.use3Dmol) return;
+          const ctx = fbCanvas.getContext('2d');
+          if (!ctx) return;
+
+          const rect = fbCanvas.getBoundingClientRect();
+          const w = Math.max(rect.width || 480, 200);
+          const h = Math.max(rect.height || 310, 180);
+          const dpr = Math.min(window.devicePixelRatio || 1, 2);
+          if (fbCanvas.width !== Math.round(w * dpr) || fbCanvas.height !== Math.round(h * dpr)) {
+            fbCanvas.width = Math.round(w * dpr);
+            fbCanvas.height = Math.round(h * dpr);
+          }
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          ctx.clearRect(0, 0, w, h);
+
+          const mol = parsedCache[state.preset];
+          const cosY = Math.cos(fb.rotY);
+          const sinY = Math.sin(fb.rotY);
+          const cosX = Math.cos(fb.rotX);
+          const sinX = Math.sin(fb.rotX);
+          const scale = (Math.min(w, h) * 0.35 * fb.zoom) / (mol.radius + 0.85);
+          const fov = 14;
+
+          const pts = mol.atoms.map((a, idx) => {
+            const x1 = a.x * cosY + a.z * sinY;
+            const z1 = -a.x * sinY + a.z * cosY;
+            const y2 = a.y * cosX - z1 * sinX;
+            const z2 = a.y * sinX + z1 * cosX;
+            const persp = fov / (fov - z2);
+            return {
+              idx,
+              el: a.el,
+              x: w * 0.5 + x1 * scale * persp,
+              y: h * 0.5 - y2 * scale * persp,
+              z: z2,
+              persp,
+            };
+          });
+
+          const drawList = [];
+          if (state.style !== 'sphere' && state.style !== 'cross') {
+            for (const b of mol.bonds) {
+              const p1 = pts[b.a];
+              const p2 = pts[b.b];
+              drawList.push({
+                kind: 'bond',
+                z: (p1.z + p2.z) * 0.5 - 0.05,
+                p1,
+                p2,
+                order: b.order,
+              });
+            }
+          }
+          for (const p of pts) {
+            drawList.push({ kind: 'atom', z: p.z, p });
+          }
+          drawList.sort((u, v) => u.z - v.z);
+
+          for (const item of drawList) {
+            if (item.kind === 'bond') {
+              const { p1, p2, order } = item;
+              const dx = p2.x - p1.x;
+              const dy = p2.y - p1.y;
+              const len = Math.hypot(dx, dy) || 1;
+              const nx = -dy / len;
+              const ny = dx / len;
+              const lineW = state.style === 'line' ? 1.8 : 4.2 * ((p1.persp + p2.persp) * 0.5);
+              const offsets = order === 2 ? [-lineW * 0.62, lineW * 0.62] : [0];
+              const c1 = (CPK[p1.el] || CPK.C).fill;
+              const c2 = (CPK[p2.el] || CPK.C).fill;
+
+              for (const off of offsets) {
+                const grad = ctx.createLinearGradient(p1.x, p1.y, p2.x, p2.y);
+                grad.addColorStop(0, c1);
+                grad.addColorStop(0.5, c1);
+                grad.addColorStop(0.5, c2);
+                grad.addColorStop(1, c2);
+                ctx.strokeStyle = grad;
+                ctx.lineWidth = order === 2 ? lineW * 0.66 : lineW;
+                ctx.lineCap = 'round';
+                ctx.beginPath();
+                ctx.moveTo(p1.x + nx * off, p1.y + ny * off);
+                ctx.lineTo(p2.x + nx * off, p2.y + ny * off);
+                ctx.stroke();
+              }
+            } else {
+              const p = item.p;
+              const spec = CPK[p.el] || CPK.C;
+              if (state.style === 'cross') {
+                const arm = 7 * p.persp;
+                ctx.strokeStyle = spec.fill;
+                ctx.lineWidth = 1.8;
+                ctx.beginPath();
+                ctx.moveTo(p.x - arm, p.y);
+                ctx.lineTo(p.x + arm, p.y);
+                ctx.moveTo(p.x, p.y - arm);
+                ctx.lineTo(p.x, p.y + arm);
+                ctx.stroke();
+              } else if (state.style === 'line') {
+                ctx.fillStyle = spec.fill;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, 2.2 * p.persp, 0, Math.PI * 2);
+                ctx.fill();
+              } else {
+                const mult = state.style === 'sphere' ? 0.62 : state.style === 'stick' ? 0.14 : 0.28;
+                const rad = Math.max(3, spec.r * scale * mult * p.persp);
+                const g = ctx.createRadialGradient(
+                  p.x - rad * 0.32,
+                  p.y - rad * 0.32,
+                  rad * 0.12,
+                  p.x,
+                  p.y,
+                  rad
+                );
+                g.addColorStop(0, spec.hi);
+                g.addColorStop(0.55, spec.fill);
+                g.addColorStop(1, '#080c1f');
+                ctx.fillStyle = g;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, rad, 0, Math.PI * 2);
+                ctx.fill();
+              }
+            }
+          }
+        }
+
+        function startFallbackLoop() {
+          if (fb.raf) cancelAnimationFrame(fb.raf);
+          const step = () => {
+            if (state.use3Dmol) {
+              fb.raf = null;
+              return;
+            }
+            if (state.mode === 'rotating' && !fb.dragging) {
+              fb.rotY += 0.012;
+            }
+            drawFallback();
+            if (state.mode === 'rotating') {
+              fb.raf = requestAnimationFrame(step);
+            } else {
+              fb.raf = null;
+            }
+          };
+          fb.raf = requestAnimationFrame(step);
+        }
+
+        fbCanvas.addEventListener('pointerdown', (e) => {
+          if (state.use3Dmol || state.mode !== 'interactive') return;
+          fb.dragging = true;
+          fb.lastX = e.clientX;
+          fb.lastY = e.clientY;
+          fbCanvas.setPointerCapture(e.pointerId);
+        });
+        fbCanvas.addEventListener('pointermove', (e) => {
+          if (!fb.dragging || state.use3Dmol || state.mode !== 'interactive') return;
+          fb.rotY += (e.clientX - fb.lastX) * 0.01;
+          fb.rotX += (e.clientY - fb.lastY) * 0.01;
+          fb.lastX = e.clientX;
+          fb.lastY = e.clientY;
+          drawFallback();
+        });
+        const stopDrag = () => {
+          fb.dragging = false;
+        };
+        fbCanvas.addEventListener('pointerup', stopDrag);
+        fbCanvas.addEventListener('pointercancel', stopDrag);
+        fbCanvas.addEventListener(
+          'wheel',
+          (e) => {
+            if (state.use3Dmol || state.mode !== 'interactive') return;
+            e.preventDefault();
+            fb.zoom = Math.min(2.2, Math.max(0.55, fb.zoom - e.deltaY * 0.001));
+            drawFallback();
+          },
+          { passive: false }
+        );
+
+        // ===== 3DMOL.JS RENDERER (MIRRORS resources/views/components/molecule.blade.php) =====
+        const STYLE_MAP = {
+          stick: { stick: {} },
+          sphere: { sphere: {} },
+          'ball-and-stick': { stick: {}, sphere: { scale: 0.3 } },
+          line: { line: {} },
+          cross: { cross: {} },
+        };
+
+        function stopDmolRotation() {
+          if (state.rotTimer) {
+            clearInterval(state.rotTimer);
+            state.rotTimer = null;
+          }
+        }
+
+        function applyDmolMode() {
+          stopDmolRotation();
+          if (!state.viewer) return;
+          if (state.mode === 'rotating') {
+            dmolEl.style.pointerEvents = 'none';
+            state.rotTimer = setInterval(() => {
+              if (state.viewer) {
+                state.viewer.rotate(1, 'y');
+                state.viewer.render();
+              }
+            }, 50);
+          } else if (state.mode === 'static') {
+            dmolEl.style.pointerEvents = 'none';
+          } else {
+            dmolEl.style.pointerEvents = 'auto';
+          }
+        }
+
+        function render3Dmol() {
+          if (!window.$3Dmol) return false;
+          try {
+            stopDmolRotation();
+            if (!state.viewer) {
+              dmolEl.innerHTML = '';
+              state.viewer = window.$3Dmol.createViewer(dmolEl, {
+                backgroundColor: '#070a1b',
+                backgroundAlpha: 0,
+              });
+            }
+            state.viewer.removeAllModels();
+            state.viewer.addModel(PRESETS[state.preset].sdf, 'sdf');
+            state.viewer.setStyle({}, STYLE_MAP[state.style] || STYLE_MAP['ball-and-stick']);
+            state.viewer.zoomTo();
+            state.viewer.render();
+            applyDmolMode();
+            fbCanvas.style.display = 'none';
+            dmolEl.style.display = 'block';
+            badgeEl.textContent = '3dmol.js · webgl';
+            state.use3Dmol = true;
+            return true;
+          } catch (_) {
+            state.viewer = null;
+            state.use3Dmol = false;
+            dmolEl.style.display = 'none';
+            fbCanvas.style.display = 'block';
+            return false;
+          }
+        }
+
+        function renderActive() {
+          syncButtons();
+          updateMetadata();
+          if (state.use3Dmol && state.viewer) {
+            render3Dmol();
+          } else {
+            fbCanvas.style.cursor = state.mode === 'interactive' ? 'grab' : 'default';
+            fbCanvas.style.pointerEvents = state.mode === 'interactive' ? 'auto' : 'none';
+            startFallbackLoop();
+          }
+        }
+
+        // Bind showcase controls
+        presetTabs.forEach((tab, idx) => {
+          tab.addEventListener('click', () => {
+            state.preset = tab.dataset.preset;
+            renderActive();
+          });
+          tab.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+              e.preventDefault();
+              const next = presetTabs[(idx + (e.key === 'ArrowRight' ? 1 : -1) + presetTabs.length) % presetTabs.length];
+              state.preset = next.dataset.preset;
+              next.focus();
+              renderActive();
+            }
+          });
+        });
+
+        styleBtns.forEach((btn) => {
+          btn.addEventListener('click', () => {
+            state.style = btn.dataset.style;
+            if (state.use3Dmol && state.viewer) {
+              syncButtons();
+              updateMetadata();
+              state.viewer.setStyle({}, STYLE_MAP[state.style] || STYLE_MAP['ball-and-stick']);
+              state.viewer.render();
+            } else {
+              renderActive();
+            }
+          });
+        });
+
+        modeBtns.forEach((btn) => {
+          btn.addEventListener('click', () => {
+            state.mode = btn.dataset.mode;
+            if (state.use3Dmol && state.viewer) {
+              syncButtons();
+              updateMetadata();
+              applyDmolMode();
+            } else {
+              renderActive();
+            }
+          });
+        });
+
+        window.addEventListener('resize', () => {
+          if (state.use3Dmol && state.viewer && typeof state.viewer.resize === 'function') {
+            state.viewer.resize();
+            state.viewer.render();
+          } else {
+            drawFallback();
+          }
+        });
+
+        // Start immediately with the 3D canvas renderer, then upgrade to 3Dmol.js if CDN + WebGL succeed.
+        badgeEl.textContent = '3d canvas · sdf';
+        dmolEl.style.display = 'none';
+        renderActive();
+
+        const script = document.createElement('script');
+        script.src = 'https://3dmol.csb.pitt.edu/build/3Dmol-min.js';
+        script.async = true;
+        script.onload = () => {
+          if (!render3Dmol()) {
+            badgeEl.textContent = '3d canvas · sdf';
+            renderActive();
+          }
+        };
+        script.onerror = () => {
+          badgeEl.textContent = '3d canvas · sdf';
+        };
+        document.head.appendChild(script);
+      })();
+    </script>
+  </body>
+</html>
