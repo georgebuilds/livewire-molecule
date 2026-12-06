@@ -1,0 +1,74 @@
+# Livewire Molecule (`georgebuilds/livewire-molecule`)
+
+> A Laravel Livewire component for 3D molecular visualization powered by 3Dmol.js.
+
+## Overview
+
+`georgebuilds/livewire-molecule` provides a `<livewire:molecule />` component that resolves molecular structures from SMILES, InChI, RCSB PDB IDs, PubChem CIDs, or raw SDF data and renders interactive 3D WebGL views using [3Dmol.js](https://3dmol.csb.pitt.edu/).
+
+- **Repository:** https://github.com/georgebuilds/livewire-molecule
+- **Packagist:** https://packagist.org/packages/georgebuilds/livewire-molecule
+- **License:** MIT (3Dmol.js is BSD-3-Clause)
+- **Requirements:** PHP `^8.2`, Laravel `^11.0|^12.0|^13.0`, Livewire `^4.3` (Livewire 3 users can install `^2.0.2`)
+
+## Installation
+
+```bash
+composer require georgebuilds/livewire-molecule
+php artisan vendor:publish --tag=molecule-config # optional
+php artisan vendor:publish --tag=molecule-views  # optional
+```
+
+## Component Usage
+
+```blade
+<livewire:molecule smiles="CCO" />
+<livewire:molecule pdb="1CRN" style="cartoon" />
+<livewire:molecule pubchem-cid="2244" style="ball-and-stick" mode="rotating" />
+<livewire:molecule inchi="InChI=1S/C2H6O/c1-2-3/h3H,2H2,1H3" />
+<livewire:molecule :sdf="$sdfContent" />
+```
+
+### Props
+
+Identifier and primary display props (`smiles`, `inchi`, `pdb`, `sdf`, `pubchemCid`, `mode`, `style`, `width`, `height`) are `#[Reactive]`:
+
+- `smiles` (`?string`, default `null`): SMILES string, converted to 3D SDF via NCI CACTUS.
+- `inchi` (`?string`, default `null`): InChI string, converted to 3D SDF via NCI CACTUS.
+- `pdb` (`?string`, default `null`): RCSB PDB ID (e.g. `1CRN`).
+- `pubchem-cid` / `pubchemCid` (`?string`, default `null`): PubChem CID; requests 3D SDF (`?record_type=3d`) with 2D fallback on 404.
+- `sdf` (`?string`, default `null`): Raw SDF content (no external HTTP requests).
+- `mode` (`string`, default `'interactive'`): `'interactive'`, `'rotating'`, or `'static'`.
+- `style` (`string`, default `'stick'`): `'stick'`, `'sphere'`, `'ball-and-stick'`, `'cartoon'`, `'line'`, or `'cross'`.
+- `background-color` / `backgroundColor` (`?string`, default from config `'#ffffff'`): CSS background color.
+- `width` (`string`, default `'100%'`): Container CSS width.
+- `height` (`string`, default `'400px'`): Container CSS height.
+- `viewer-options` / `viewerOptions` (`array`, default `[]`): Merged over `config('livewire-molecule.viewer_options')`, forwarded to `$3Dmol.createViewer()`.
+- `model-options` / `modelOptions` (`array`, default `[]`): Merged over `config('livewire-molecule.model_options')`, forwarded to `viewer.addModel()`.
+- `style-options` / `styleOptions` (`array`, default `[]`): Merged over `config('livewire-molecule.style_options')`, deep-merged into `viewer.setStyle()`.
+
+Input resolution priority when multiple identifiers are provided: `sdf` > `pdb` > `pubchem-cid` > `smiles` > `inchi`.
+
+### Public Actions
+
+- `refresh()`: Re-resolves the active molecule identifier (respects cache settings).
+
+## Configuration (`config/livewire-molecule.php`)
+
+- `default_background`: Default viewer background color (`'#ffffff'`).
+- `timeout`: External HTTP request timeout in seconds (`10`).
+- `script_url`: Browser URL for 3Dmol.js (`'https://3dmol.csb.pitt.edu/build/3Dmol-min.js'`). Set to `null` when bundling 3Dmol.js locally (Vite/offline/strict CSP).
+- `viewer_options`, `model_options`, `style_options`: Default option arrays passed to 3Dmol.js.
+- `cache.enabled` (`true`), `cache.ttl` (`86400`), `cache.prefix` (`'molecule_'`): Caching for external API responses.
+
+## External Hosts
+
+- Server-side HTTPS (only when not using raw `sdf`): `files.rcsb.org`, `pubchem.ncbi.nlm.nih.gov`, `cactus.nci.nih.gov`.
+- Browser-side script (unless `script_url` is overridden or `null`): `3dmol.csb.pitt.edu`.
+
+## Source Files
+
+- `src/MoleculeServiceProvider.php`: Registers config, views, `molecule` Livewire component, and publish tags (`molecule-config`, `molecule-views`).
+- `src/Components/Molecule.php`: Livewire component handling molecule resolution, caching, and reactive updates.
+- `resources/views/components/molecule.blade.php`: Blade view + Alpine `moleculeViewer` 3Dmol.js integration.
+- `config/livewire-molecule.php`: Package configuration.

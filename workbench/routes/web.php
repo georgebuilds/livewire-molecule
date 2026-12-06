@@ -2,4 +2,4 @@
 
 use Illuminate\Support\Facades\Route;
 
-Route::get("/", fn() => view("workbench::sandbox"));
+Route::get('/', fn () => view('workbench::sandbox'));

@@ -1,22 +1,28 @@
 # Livewire Molecule
 
-A Laravel Livewire component for 3D molecular visualization powered by [3DMol.js](https://3dmol.csb.pitt.edu/)
+[![Latest Version on Packagist](https://img.shields.io/packagist/v/georgebuilds/livewire-molecule.svg)](https://packagist.org/packages/georgebuilds/livewire-molecule)
+[![Total Downloads](https://img.shields.io/packagist/dt/georgebuilds/livewire-molecule.svg)](https://packagist.org/packages/georgebuilds/livewire-molecule)
+[![CI](https://github.com/georgebuilds/livewire-molecule/actions/workflows/ci.yml/badge.svg)](https://github.com/georgebuilds/livewire-molecule/actions/workflows/ci.yml)
+[![License](https://img.shields.io/packagist/l/georgebuilds/livewire-molecule.svg)](LICENSE)
+
+A Laravel Livewire component for 3D molecular visualization powered by [3DMol.js](https://3dmol.csb.pitt.edu/).
 
 <img src="./.github/molecules.png" alt="Molecule visualization" />
 
 ## Features
 
-- 🧪 Multiple input formats: SMILES, InChI, PDB ID, PubChem CID, or raw SDF data
-- 🎨 Multiple visualization styles: stick, sphere, cartoon, line, ball-and-stick
-- 🔄 Three display modes: interactive, rotating, static
-- ⚡ Reactive updates with Livewire
+- 🧪 Multiple input formats: SMILES, InChI, PDB ID, PubChem CID (3D conformers with 2D fallback), or raw SDF data
+- 🎨 Multiple visualization styles: `stick`, `sphere`, `ball-and-stick`, `cartoon`, `line`, `cross`
+- 🔄 Three display modes: `interactive`, `rotating`, `static`
+- ⚡ Reactive updates with Livewire parent components
 - 🎯 Automatic 3D coordinate generation from SMILES/InChI
+- 🔒 Configurable 3Dmol.js script URL for self-hosting, offline, or strict CSP setups
 
 ## Requirements
 
 - PHP 8.2+
 - Laravel 11, 12, or 13
-- Livewire 4.x *(requires Laravel 11+)*
+- Livewire 4.x *(for Livewire 3.x, install `^2.0.2`)*
 - Alpine.js (included with Livewire)
 
 ## Installation
@@ -25,10 +31,11 @@ A Laravel Livewire component for 3D molecular visualization powered by [3DMol.js
 composer require georgebuilds/livewire-molecule
 ```
 
-Optionally publish the config file:
+Optionally publish the config file and/or Blade views:
 
 ```bash
 php artisan vendor:publish --tag=molecule-config
+php artisan vendor:publish --tag=molecule-views
 ```
 
 ## Usage
@@ -73,6 +80,7 @@ php artisan vendor:publish --tag=molecule-config
 <livewire:molecule smiles="CCO" style="ball-and-stick" />
 <livewire:molecule smiles="CCO" style="cartoon" /> {{-- Best for proteins --}}
 <livewire:molecule smiles="CCO" style="line" />
+<livewire:molecule smiles="CCO" style="cross" />
 ```
 
 ### Customizing Appearance
@@ -103,19 +111,71 @@ Pass additional 3Dmol.js options through the Livewire wrapper:
 
 ### Reactive Updates
 
-The component reacts to property changes:
+Bind props from a parent Livewire component and the viewer updates automatically when molecule identifiers or display options change:
+
+```php
+// app/Livewire/MoleculeExplorer.php
+namespace App\Livewire;
+
+use Livewire\Component;
+
+class MoleculeExplorer extends Component
+{
+    public string $currentSmiles = 'CCO';
+
+    public string $style = 'ball-and-stick';
+
+    public string $mode = 'interactive';
+
+    public function render()
+    {
+        return view('livewire.molecule-explorer');
+    }
+}
+```
 
 ```blade
-<div x-data="{ currentSmiles: 'CCO' }">
-    <select x-model="currentSmiles">
+{{-- resources/views/livewire/molecule-explorer.blade.php --}}
+<div>
+    <select wire:model.live="currentSmiles">
         <option value="CCO">Ethanol</option>
         <option value="CC(=O)O">Acetic Acid</option>
         <option value="c1ccccc1">Benzene</option>
     </select>
 
-    <livewire:molecule :smiles="$currentSmiles" />
+    <select wire:model.live="style">
+        <option value="stick">Stick</option>
+        <option value="ball-and-stick">Ball and Stick</option>
+        <option value="sphere">Sphere</option>
+    </select>
+
+    <livewire:molecule
+        :smiles="$currentSmiles"
+        :style="$style"
+        :mode="$mode"
+    />
 </div>
 ```
+
+You can also trigger a manual re-resolution from within the component via its public `refresh()` Livewire action.
+
+## Component Props
+
+| Prop | Type | Default | Reactive | Description |
+|------|------|---------|----------|-------------|
+| `smiles` | `?string` | `null` | Yes | SMILES string converted via NCI CACTUS |
+| `inchi` | `?string` | `null` | Yes | InChI string converted via NCI CACTUS |
+| `pdb` | `?string` | `null` | Yes | RCSB PDB ID (e.g., `1CRN`) |
+| `pubchem-cid` | `?string` | `null` | Yes | PubChem CID (requests 3D SDF with 2D fallback) |
+| `sdf` | `?string` | `null` | Yes | Raw SDF content (no external API calls) |
+| `mode` | `string` | `'interactive'` | Yes | `'interactive'`, `'rotating'`, or `'static'` |
+| `style` | `string` | `'stick'` | Yes | `'stick'`, `'sphere'`, `'ball-and-stick'`, `'cartoon'`, `'line'`, or `'cross'` |
+| `background-color` | `?string` | config (`'#ffffff'`) | No | Viewer background CSS color |
+| `width` | `string` | `'100%'` | Yes | Container CSS width |
+| `height` | `string` | `'400px'` | Yes | Container CSS height |
+| `viewer-options` | `array` | config (`[]`) | No | Extra options passed to `$3Dmol.createViewer()` |
+| `model-options` | `array` | config (`[]`) | No | Extra options passed to `viewer.addModel()` |
+| `style-options` | `array` | config (`[]`) | No | Style overrides deep-merged into `viewer.setStyle()` |
 
 ## Configuration
 
@@ -128,6 +188,9 @@ return [
 
     // HTTP timeout for external APIs (seconds)
     'timeout' => 10,
+
+    // URL for the 3Dmol.js script (set to null if self-bundled via Vite)
+    'script_url' => 'https://3dmol.csb.pitt.edu/build/3Dmol-min.js',
 
     // Default 3Dmol.js options
     'viewer_options' => [],
@@ -143,13 +206,17 @@ return [
 ];
 ```
 
+### Self-Hosting & Content Security Policy (CSP)
+
+By default, the component loads 3Dmol.js in the browser from `https://3dmol.csb.pitt.edu/build/3Dmol-min.js`. To self-host 3Dmol.js or pin a specific version, override `script_url` in `config/livewire-molecule.php` (for example `/vendor/3dmol/3Dmol-min.js`). If you bundle 3Dmol.js yourself (e.g. via Vite and expose `window.$3Dmol`), set `'script_url' => null` to omit the external `<script>` tag.
+
 ## Input Format Priority
 
 When multiple identifiers are provided, the component uses this priority:
 
 1. `sdf` (raw data, no API call needed)
 2. `pdb` (fetches from RCSB PDB)
-3. `pubchem-cid` (fetches from PubChem)
+3. `pubchem-cid` (fetches 3D SDF from PubChem, falling back to 2D SDF if no 3D conformer exists)
 4. `smiles` (converts via NCI CACTUS)
 5. `inchi` (converts via NCI CACTUS)
 
@@ -173,10 +240,10 @@ For production use with high traffic, consider implementing your own conversion 
 - The NCI CACTUS service may be temporarily unavailable
 - Some complex molecules may fail to convert
 
-### Molecule appears blank
+### Molecule appears blank or shows a 3Dmol.js load error
 
-- Check browser console for JavaScript errors
-- Ensure 3DMol.js is loading (check Network tab)
+- Check the browser console for JavaScript or CSP errors
+- Ensure `3dmol.csb.pitt.edu` (or your configured `script_url`) is reachable from the browser
 - Verify the molecule data is being resolved (check `$moleculeData` property)
 
 ### "Cannot connect to [API]" or blank molecule in production
@@ -196,9 +263,10 @@ environments:
 - `cactus.nci.nih.gov` (SMILES/InChI conversion)
 - `pubchem.ncbi.nlm.nih.gov` (PubChem data)
 - `files.rcsb.org` (PDB structures)
-- `3dmol.csb.pitt.edu` (3DMol.js CDN)
 
-**Workaround**: Use raw SDF/PDB data instead of SMILES/PubChem CIDs to avoid external API calls:
+And ensure your browser / Content Security Policy allows loading `3dmol.csb.pitt.edu` (unless `script_url` is self-hosted or `null`).
+
+**Workaround**: Use raw SDF data instead of SMILES/PubChem CIDs to avoid external server-side API calls:
 ```blade
 <livewire:molecule :sdf="$sdfData" />
 ```
@@ -236,10 +304,13 @@ composer serve
 
 Then open [http://localhost:8000](http://localhost:8000) to see a live demo page with multiple molecule examples rendered using the actual component.
 
-## Testing
+## Testing & Quality Checks
 
 ```bash
-composer test
+composer check   # PHPStan (level 10), Pest, and Pint
+composer test    # Pest test suite
+composer analyze # PHPStan static analysis
+composer lint    # Laravel Pint formatting
 ```
 
 ## Acknowledgments
@@ -252,4 +323,4 @@ composer test
 
 MIT License. See [LICENSE](LICENSE) for details.
 
-This package includes 3DMol.js which is licensed under BSD-3-Clause.
+This package loads [3DMol.js](https://3dmol.csb.pitt.edu/) (licensed under BSD-3-Clause) at runtime.

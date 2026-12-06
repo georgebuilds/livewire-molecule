@@ -1,55 +1,53 @@
-## Contributing
+# Contributing
 
-Thanks for helping improve Livewire Molecule. This project is a Laravel
-Livewire wrapper around 3Dmol.js for rendering molecular structures.
+Thanks for helping improve Livewire Molecule. This project is a Laravel Livewire wrapper around 3Dmol.js for rendering 3D molecular structures.
 
-### Development setup
+## Development setup
 
-- PHP 8.1+
+- PHP 8.2+
 - Composer
-- Laravel 10/11/12 (for integration testing)
+- Laravel 11, 12, or 13 (with Livewire 4.x)
 
 Install dependencies:
 
-```
+```bash
 composer install
 ```
 
-### Running tests
+Preview the component locally in a browser via Orchestra Workbench:
 
+```bash
+composer serve
 ```
+
+## Running tests, static analysis, and linting
+
+This package targets **PHPStan level 10** and formats PHP code with **Laravel Pint**.
+
+```bash
+# Run everything (PHPStan, Pest, Pint)
+composer check
+
+# Or individually:
+composer analyze
 composer test
+composer lint
 ```
 
-### Linting and static analysis
-
-This package targets PHPStan level 610. Please run:
-
-```
-./vendor/bin/phpstan analyse 
-```
-
-You can lint your code with Pint
-
-```
-./vendor/bin/pint
-```
-
-### Coding standards
+## Coding standards
 
 - Use explicit parameter, return, and property types.
 - Prefer small, focused changes with clear names.
-- Keep Blade and JS changes in sync with Livewire props.
+- Keep Blade and Alpine/JS changes in sync with Livewire props.
 
-### Pull requests
+## Pull requests
 
 Please include:
 
 - A brief summary of the change and why it is needed.
-- Tests or a clear manual test plan.
-- Documentation updates for any new options or behavior.
+- Automated tests covering the behavior (or a clear manual test plan for browser-only changes).
+- Documentation updates for any new options, props, or behavior.
 
-### Security
+## Security
 
-Do not include secrets or API keys. If you discover a security issue,
-please open a private report or contact the maintainer directly.
+Do not include secrets or API keys. Please see [SECURITY.md](SECURITY.md) for private vulnerability reporting instructions.

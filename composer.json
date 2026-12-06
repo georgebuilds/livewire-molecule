@@ -1,6 +1,8 @@
 {
   "name": "georgebuilds/livewire-molecule",
   "description": "A Laravel Livewire component for 3D molecular visualization using 3DMol.js",
+  "type": "library",
+  "homepage": "https://github.com/georgebuilds/livewire-molecule",
   "keywords": [
     "laravel",
     "livewire",
@@ -13,6 +15,10 @@
     "inchi"
   ],
   "license": "MIT",
+  "support": {
+    "issues": "https://github.com/georgebuilds/livewire-molecule/issues",
+    "source": "https://github.com/georgebuilds/livewire-molecule"
+  },
   "authors": [
     {
       "name": "George",
