@@ -12,6 +12,12 @@ return [
     'timeout' => 10,
 
     /**
+     * URL for the 3Dmol.js browser script.
+     * Set to null if you bundle 3Dmol.js yourself (e.g. via Vite) for offline or strict CSP setups.
+     */
+    'script_url' => 'https://3dmol.csb.pitt.edu/build/3Dmol-min.js',
+
+    /**
      * Default options passed to $3Dmol.createViewer(...).
      * Merge behavior: component props override these defaults.
      *

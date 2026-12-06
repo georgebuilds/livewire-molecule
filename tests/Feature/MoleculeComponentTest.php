@@ -1,9 +1,13 @@
 <?php
 
 use GeorgeBuilds\Molecule\Components\Molecule;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
-use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Support\Facades\Route;
+use Livewire\Features\SupportReactiveProps\SupportReactiveProps;
 use Livewire\Livewire;
 
 it('renders without errors', function () {
@@ -208,4 +212,167 @@ it('renders interactive mode by default', function () {
         'sdf' => 'mock data',
     ])
         ->assertSet('mode', 'interactive');
+});
+
+it('requests 3d coordinates from pubchem by default', function () {
+    Cache::flush();
+
+    Http::fake([
+        'https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/cid/2244/SDF?record_type=3d' => Http::response('pubchem 3d data'),
+    ]);
+
+    Livewire::test(Molecule::class, ['pubchemCid' => '2244'])
+        ->assertSet('moleculeData', 'pubchem 3d data')
+        ->assertSet('moleculeFormat', 'sdf')
+        ->assertSet('error', null);
+
+    Http::assertSent(fn (Request $request): bool => $request->url() === 'https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/cid/2244/SDF?record_type=3d');
+});
+
+it('falls back to 2d sdf when pubchem has no 3d conformer', function () {
+    Cache::flush();
+
+    Http::fake([
+        'https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/cid/2244/SDF?record_type=3d' => Http::response('Not found', 404),
+        'https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/cid/2244/SDF' => Http::response('pubchem 2d data'),
+    ]);
+
+    Livewire::test(Molecule::class, ['pubchemCid' => '2244'])
+        ->assertSet('moleculeData', 'pubchem 2d data')
+        ->assertSet('moleculeFormat', 'sdf')
+        ->assertSet('error', null);
+
+    Http::assertSentCount(2);
+});
+
+it('url encodes pdb and pubchem identifiers', function () {
+    Cache::flush();
+
+    Http::fake([
+        'https://files.rcsb.org/download/*' => Http::response('pdb data'),
+        'https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/cid/*' => Http::response('pubchem data'),
+    ]);
+
+    Livewire::test(Molecule::class, ['pdb' => '1C RN/test'])
+        ->assertSet('moleculeData', 'pdb data');
+
+    Livewire::test(Molecule::class, ['pubchemCid' => '22 44/test'])
+        ->assertSet('moleculeData', 'pubchem data');
+
+    Http::assertSent(fn (Request $request): bool => str_contains($request->url(), 'download/1C%20RN%2Ftest.pdb'));
+    Http::assertSent(fn (Request $request): bool => str_contains($request->url(), 'cid/22%2044%2Ftest/SDF'));
+});
+
+it('does not re-fetch molecule data when only display options change', function () {
+    Cache::flush();
+    config()->set('livewire-molecule.cache.enabled', false);
+
+    Http::fake([
+        'https://cactus.nci.nih.gov/chemical/structure/CCO/sdf' => Http::response('ethanol sdf'),
+    ]);
+
+    $component = Livewire::test(Molecule::class, ['smiles' => 'CCO'])
+        ->assertSet('moleculeData', 'ethanol sdf');
+
+    SupportReactiveProps::$pendingChildParams[$component->id()] = [
+        'smiles' => 'CCO',
+        'mode' => 'rotating',
+        'style' => 'sphere',
+        'width' => '100%',
+        'height' => '400px',
+    ];
+
+    $component->call('$refresh')
+        ->assertSet('mode', 'rotating')
+        ->assertSet('style', 'sphere')
+        ->assertSet('moleculeData', 'ethanol sdf');
+
+    Http::assertSentCount(1);
+});
+
+it('reacts to parent reactive prop updates and recovers from errors', function () {
+    Cache::flush();
+
+    Http::fake([
+        'https://cactus.nci.nih.gov/chemical/structure/INVALID/sdf' => Http::response('bad smiles', 500),
+        'https://cactus.nci.nih.gov/chemical/structure/CCO/sdf' => Http::response('ethanol sdf'),
+        'https://cactus.nci.nih.gov/chemical/structure/c1ccccc1/sdf' => Http::response('benzene sdf'),
+    ]);
+
+    $component = Livewire::test(Molecule::class, ['smiles' => 'INVALID'])
+        ->assertSet('moleculeData', null)
+        ->assertSet('error', 'Failed to convert SMILES to 3D structure (HTTP 500). The SMILES string may be invalid.');
+
+    // Parent passes ONLY :smiles — omitted display props safely fall back to defaults
+    SupportReactiveProps::$pendingChildParams[$component->id()] = [
+        'smiles' => 'CCO',
+    ];
+
+    $component->call('$refresh')
+        ->assertSet('error', null)
+        ->assertSet('moleculeData', 'ethanol sdf')
+        ->assertSee('width: 100%; height: 400px;', false);
+
+    SupportReactiveProps::$pendingChildParams[$component->id()] = [
+        'smiles' => 'c1ccccc1',
+        'mode' => 'rotating',
+        'style' => 'ball-and-stick',
+    ];
+
+    $component->call('$refresh')
+        ->assertSet('error', null)
+        ->assertSet('moleculeData', 'benzene sdf')
+        ->assertSet('mode', 'rotating')
+        ->assertSet('style', 'ball-and-stick');
+
+    Http::assertSentCount(3);
+});
+
+it('can manually re-resolve molecule data via refresh action', function () {
+    Cache::flush();
+    config()->set('livewire-molecule.cache.enabled', false);
+
+    Http::fake([
+        'https://files.rcsb.org/download/1CRN.pdb' => Http::sequence()
+            ->push('pdb v1')
+            ->push('pdb v2'),
+    ]);
+
+    Livewire::test(Molecule::class, ['pdb' => '1CRN'])
+        ->assertSet('moleculeData', 'pdb v1')
+        ->call('refresh')
+        ->assertSet('moleculeData', 'pdb v2');
+
+    Http::assertSentCount(2);
+});
+
+it('uses the configured 3dmol script url', function () {
+    Livewire::flushState();
+
+    Route::get('/test-molecule-assets', fn () => Blade::render(
+        '<html><head>@livewireStyles</head><body><livewire:molecule sdf="mock data" />@livewireScripts</body></html>'
+    ));
+
+    Livewire::test(Molecule::class, ['sdf' => 'mock data'])
+        ->assertDontSee('x-init="init()"', false)
+        ->assertSee('wire:ignore', false);
+
+    Livewire::flushState();
+    config()->set('livewire-molecule.script_url', 'https://cdn.example.com/3Dmol-min.js');
+    $this->get('/test-molecule-assets')
+        ->assertOk()
+        ->assertSee('https://cdn.example.com/3Dmol-min.js', false);
+});
+
+it('omits the 3dmol script tag when script_url is null', function () {
+    Livewire::flushState();
+
+    Route::get('/test-molecule-no-script', fn () => Blade::render(
+        '<html><head>@livewireStyles</head><body><livewire:molecule sdf="mock data" />@livewireScripts</body></html>'
+    ));
+
+    config()->set('livewire-molecule.script_url', null);
+    $this->get('/test-molecule-no-script')
+        ->assertOk()
+        ->assertDontSee('3Dmol-min.js', false);
 });
