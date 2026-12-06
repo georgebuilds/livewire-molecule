@@ -32,9 +32,9 @@
   },
   "require-dev": {
     "larastan/larastan": "^3.10",
-    "laravel/pint": "*",
+    "laravel/pint": "^1.0",
     "orchestra/testbench": "^9.0|^10.0|^11.0",
-    "pestphp/pest": "^2.0|^3.0|^4.0"
+    "pestphp/pest": "^2.0|^3.0|^4.0|^5.0"
   },
   "scripts": {
     "test": "./vendor/bin/pest",
@@ -70,6 +70,5 @@
       "pestphp/pest-plugin": true
     }
   },
-  "minimum-stability": "dev",
   "prefer-stable": true
 }

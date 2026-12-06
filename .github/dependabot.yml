@@ -5,8 +5,8 @@ updates:
     directory: "/"
     schedule:
       interval: "monthly"
-    # Only update to latest versions (user should review to ensure major updates only)
-    versioning-strategy: increase
+    # Widen ranges for library compatibility instead of ratcheting floors or dropping multi-major support
+    versioning-strategy: widen
     open-pull-requests-limit: 10
     labels:
       - "dependencies"
@@ -15,3 +15,15 @@ updates:
       prefix: "chore"
       include: "scope"
 
+  # GitHub Actions workflows
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "monthly"
+    open-pull-requests-limit: 5
+    labels:
+      - "dependencies"
+      - "github-actions"
+    commit-message:
+      prefix: "chore"
+      include: "scope"
