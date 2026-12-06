@@ -8,10 +8,13 @@ Thanks for helping improve Livewire Molecule. This project is a Laravel Livewire
 - Composer
 - Laravel 11, 12, or 13 (with Livewire 4.x)
 
-Install dependencies:
+Install dependencies (or bootstrap a fresh git worktree):
 
 ```bash
 composer install
+# Or use the idempotent worktree scripts:
+composer tree:bootstrap
+composer tree:teardown
 ```
 
 Preview the component locally in a browser via Orchestra Workbench:

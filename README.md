@@ -304,6 +304,15 @@ composer serve
 
 Then open [http://localhost:8000](http://localhost:8000) to see a live demo page with multiple molecule examples rendered using the actual component.
 
+### Git Worktrees
+
+To spin up or clean down a git worktree while reusing Composer's shared global cache across sibling worktrees:
+
+```bash
+composer tree:bootstrap   # Install/hydrate vendor/ via the shared Composer cache
+composer tree:teardown    # Remove worktree-local artifacts (vendor/, caches, coverage)
+```
+
 ## Testing & Quality Checks
 
 ```bash
