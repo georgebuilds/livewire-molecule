@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <defs>
+    <radialGradient id="shine" cx="28%" cy="20%" r="74%">
+      <stop offset="0%" stop-color="#1b2448" stop-opacity="1" />
+      <stop offset="58%" stop-color="#0a0f24" stop-opacity="1" />
+      <stop offset="100%" stop-color="#050715" stop-opacity="1" />
+    </radialGradient>
+    <filter id="glow" x="-80%" y="-80%" width="260%" height="260%">
+      <feGaussianBlur stdDeviation="1.2" result="blur" />
+      <feMerge>
+        <feMergeNode in="blur" />
+        <feMergeNode in="SourceGraphic" />
+      </feMerge>
+    </filter>
+  </defs>
+  <rect width="32" height="32" rx="6" fill="url(#shine)" />
+  <rect
+    x="1"
+    y="1"
+    width="30"
+    height="30"
+    rx="5.2"
+    fill="none"
+    stroke="#efe7d7"
+    stroke-opacity="0.14"
+    stroke-width="1"
+  />
+  <polygon
+    points="15,6.5 22.4,10.8 22.4,19.2 15,23.5 7.6,19.2 7.6,10.8"
+    fill="none"
+    stroke="#efe7d7"
+    stroke-width="1.9"
+    stroke-linejoin="round"
+  />
+  <line x1="15" y1="9.6" x2="19.8" y2="12.4" stroke="#66b8ab" stroke-width="1.4" stroke-linecap="round" />
+  <line x1="19.8" y1="17.6" x2="15" y2="20.4" stroke="#66b8ab" stroke-width="1.4" stroke-linecap="round" />
+  <line x1="10.2" y1="12.4" x2="10.2" y2="17.6" stroke="#66b8ab" stroke-width="1.4" stroke-linecap="round" />
+  <circle cx="15" cy="6.5" r="2.1" fill="#0a0f24" stroke="#efe7d7" stroke-width="1.4" />
+  <circle cx="7.6" cy="19.2" r="2.1" fill="#0a0f24" stroke="#efe7d7" stroke-width="1.4" />
+  <circle cx="22.4" cy="10.8" r="2.2" fill="#0a0f24" stroke="#d4a24c" stroke-width="1.5" />
+  <circle cx="25.2" cy="24.4" r="2.8" fill="#d4a24c" filter="url(#glow)" />
+</svg>

@@ -4,10 +4,14 @@ updates:
   - package-ecosystem: "composer"
     directory: "/"
     schedule:
-      interval: "monthly"
+      interval: "weekly"
     # Widen ranges for library compatibility instead of ratcheting floors or dropping multi-major support
     versioning-strategy: widen
-    open-pull-requests-limit: 10
+    open-pull-requests-limit: 5
+    groups:
+      composer-deps:
+        patterns:
+          - "*"
     labels:
       - "dependencies"
       - "php"
@@ -19,8 +23,12 @@ updates:
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
-      interval: "monthly"
+      interval: "weekly"
     open-pull-requests-limit: 5
+    groups:
+      github-actions:
+        patterns:
+          - "*"
     labels:
       - "dependencies"
       - "github-actions"
