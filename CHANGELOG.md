@@ -6,6 +6,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Changed
+
+- Switched Dependabot Composer strategy to `widen` and added `github-actions` dependency updates.
+- Hardened CI workflow: added `push` on `main`, PHP 8.5 matrix coverage, `composer validate --strict`, Pint formatting checks, `--dev` for `orchestra/testbench`, and upgraded `actions/checkout` to `v7`.
+- Tightened `laravel/pint` to `^1.0`, widened `pestphp/pest` to support Pest 5 (`^2.0|^3.0|^4.0|^5.0`), and removed `"minimum-stability": "dev"`.
+
+### Fixed
+
+- Removed stray markdown formatting from `LICENSE` so GitHub detects the MIT license cleanly.
+
 ## [2.2.0] - 2026-12-06
 
 ### Added
