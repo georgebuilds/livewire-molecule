@@ -45,7 +45,21 @@
       "@test",
       "@lint"
     ],
-    "serve": "vendor/bin/testbench serve"
+    "serve": "vendor/bin/testbench serve",
+    "tree:bootstrap": [
+      "Composer\\Config::disableProcessTimeout",
+      "sh scripts/tree-bootstrap.sh"
+    ],
+    "tree:teardown": "sh scripts/tree-teardown.sh"
+  },
+  "scripts-descriptions": {
+    "test": "Run the Pest test suite",
+    "lint": "Format PHP files with Laravel Pint",
+    "analyze": "Run PHPStan static analysis",
+    "check": "Run static analysis, tests, and code style checks",
+    "serve": "Start the Orchestra Testbench development server",
+    "tree:bootstrap": "Bootstrap a git worktree by installing PHP dependencies via the shared Composer cache",
+    "tree:teardown": "Remove worktree-local generated artifacts while preserving the shared Composer cache"
   },
   "autoload": {
     "psr-4": {
