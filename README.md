@@ -21,10 +21,20 @@ A Laravel Livewire component for 3D molecular visualization powered by [3DMol.js
 
 ## Requirements
 
-- PHP 8.2+
-- Laravel 11, 12, or 13
-- Livewire 4.x *(for Livewire 3.x, install `^2.0.2`)*
+- PHP 8.2+ *(PHP 8.2 security support ends 2026-12-31)*
+- Laravel 11.56.1+, 12.74.0+, or 13.44.1+
+- Livewire 4.4.8+ *(for Livewire 3.x, install `georgebuilds/livewire-molecule:^2.0.2`)*
 - Alpine.js (included with Livewire)
+
+### Platform support
+
+| Laravel | Constraint | Status |
+|---------|------------|--------|
+| 11 | `^11.56.1` | **End of life (2026-03-12).** Cannot receive every current security fix. |
+| 12 | `^12.74.0` | Supported (security fixes until 2027-02-24). |
+| 13 | `^13.44.1` | Supported (until 2028-03-17). |
+
+> **Laravel 11 is end-of-life.** v2.3 keeps Laravel 11 installable for existing applications, but even the latest Laravel 11 release cannot receive every current security fix, so Composer may report advisories that upstream will not patch on that branch. New projects should use Laravel 12.74+ or 13.44+. **v3.0.0 (January 2027) will drop Laravel 11 and PHP 8.2.**
 
 ## Installation
 
@@ -191,7 +201,10 @@ return [
     'timeout' => 10,
 
     // URL for the 3Dmol.js script (set to null if self-bundled via Vite)
-    'script_url' => 'https://3dmol.csb.pitt.edu/build/3Dmol-min.js',
+    'script_url' => 'https://cdn.jsdelivr.net/npm/3dmol@3.0.0/build/3Dmol-min.js',
+
+    // Optional Subresource Integrity hash for script_url; rendered when set
+    'script_integrity' => null,
 
     // Default 3Dmol.js options
     'viewer_options' => [],
@@ -209,7 +222,17 @@ return [
 
 ### Self-Hosting & Content Security Policy (CSP)
 
-By default, the component loads 3Dmol.js in the browser from `https://3dmol.csb.pitt.edu/build/3Dmol-min.js`. To self-host 3Dmol.js or pin a specific version, override `script_url` in `config/livewire-molecule.php` (for example `/vendor/3dmol/3Dmol-min.js`). If you bundle 3Dmol.js yourself (e.g. via Vite and expose `window.$3Dmol`), set `'script_url' => null` to omit the external `<script>` tag.
+By default, the component loads a version-pinned 3Dmol.js 3.0.0 asset from `https://cdn.jsdelivr.net/npm/3dmol@3.0.0/build/3Dmol-min.js`. Pinning the version means a future 3Dmol.js major is not served silently.
+
+To self-host 3Dmol.js or pin a different version, override `script_url` in `config/livewire-molecule.php` (for example `/vendor/3dmol/3Dmol-min.js`). If you bundle 3Dmol.js yourself (e.g. via Vite and expose `window.$3Dmol`), set `'script_url' => null` to omit the external `<script>` tag.
+
+For extra supply-chain protection, set `script_integrity` to a Subresource Integrity (SRI) hash. When set, the component renders `integrity` and `crossorigin="anonymous"` on the script tag. The recorded hash for the default versioned asset is:
+
+```php
+'script_integrity' => 'sha384-im1q6KeE/I9CzisqKyDaaKEOraUbZkj2RCRtmq8lpMuZJTjPhLB1xXd8ZzMhxX3R',
+```
+
+Clear or replace `script_integrity` whenever you change `script_url`. If you change only the CDN host but serve the same 3Dmol.js 3.0.0 bytes, the hash remains valid. Also update your CSP to allow the configured host (for example `cdn.jsdelivr.net`) in `script-src`.
 
 ## Input Format Priority
 
@@ -244,7 +267,7 @@ For production use with high traffic, consider implementing your own conversion 
 ### Molecule appears blank or shows a 3Dmol.js load error
 
 - Check the browser console for JavaScript or CSP errors
-- Ensure `3dmol.csb.pitt.edu` (or your configured `script_url`) is reachable from the browser
+- Ensure `cdn.jsdelivr.net` (or your configured `script_url` host) is reachable from the browser
 - Verify the molecule data is being resolved (check `$moleculeData` property)
 
 ### "Cannot connect to [API]" or blank molecule in production
@@ -265,7 +288,7 @@ environments:
 - `pubchem.ncbi.nlm.nih.gov` (PubChem data)
 - `files.rcsb.org` (PDB structures)
 
-And ensure your browser / Content Security Policy allows loading `3dmol.csb.pitt.edu` (unless `script_url` is self-hosted or `null`).
+And ensure your browser / Content Security Policy allows loading `cdn.jsdelivr.net` (or your configured `script_url` host; unless `script_url` is self-hosted or `null`).
 
 **Workaround**: Use raw SDF data instead of SMILES/PubChem CIDs to avoid external server-side API calls:
 ```blade
@@ -323,6 +346,14 @@ composer analyze # PHPStan static analysis
 composer lint    # Laravel Pint formatting
 ```
 
+Browser smoke tests use [Playwright](https://playwright.dev/) and are development-only. They start the Orchestra Workbench server, load the sandbox, wait for a rendered 3Dmol.js canvas, and fail on browser console errors:
+
+```bash
+npm install
+npx playwright install chromium
+npm run test:browser
+```
+
 ## Acknowledgments
 
 - [3DMol.js](https://3dmol.csb.pitt.edu/) - BSD-3-Clause licensed molecular viewer
@@ -333,4 +364,4 @@ composer lint    # Laravel Pint formatting
 
 MIT License. See [LICENSE](LICENSE) for details.
 
-This package loads [3DMol.js](https://3dmol.csb.pitt.edu/) (licensed under BSD-3-Clause) at runtime.
+This package loads [3DMol.js](https://3dmol.csb.pitt.edu/) 3.0.0 (licensed under BSD-3-Clause) at runtime from a version-pinned CDN asset by default.

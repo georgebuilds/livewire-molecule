@@ -13,9 +13,22 @@ return [
 
     /**
      * URL for the 3Dmol.js browser script.
+     * Pinned to a versioned asset so a new 3Dmol.js major is never served silently.
      * Set to null if you bundle 3Dmol.js yourself (e.g. via Vite) for offline or strict CSP setups.
      */
-    'script_url' => 'https://3dmol.csb.pitt.edu/build/3Dmol-min.js',
+    'script_url' => 'https://cdn.jsdelivr.net/npm/3dmol@3.0.0/build/3Dmol-min.js',
+
+    /**
+     * Optional Subresource Integrity (SRI) hash for script_url, for example
+     * 'sha384-...'. Rendered as the script integrity attribute with
+     * crossorigin="anonymous" when set.
+     *
+     * The hash below matches the default versioned 3Dmol.js 3.0.0 asset:
+     * 'sha384-im1q6KeE/I9CzisqKyDaaKEOraUbZkj2RCRtmq8lpMuZJTjPhLB1xXd8ZzMhxX3R'
+     *
+     * Clear or replace this value whenever you change script_url.
+     */
+    'script_integrity' => null,
 
     /**
      * Default options passed to $3Dmol.createViewer(...).

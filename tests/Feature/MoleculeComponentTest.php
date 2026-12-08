@@ -364,6 +364,34 @@ it('uses the configured 3dmol script url', function () {
         ->assertSee('https://cdn.example.com/3Dmol-min.js', false);
 });
 
+it('pins the default 3dmol script to a versioned asset', function () {
+    Livewire::flushState();
+
+    Route::get('/test-molecule-default-asset', fn () => Blade::render(
+        '<html><head>@livewireStyles</head><body><livewire:molecule sdf="mock data" />@livewireScripts</body></html>'
+    ));
+
+    $this->get('/test-molecule-default-asset')
+        ->assertOk()
+        ->assertSee('https://cdn.jsdelivr.net/npm/3dmol@3.0.0/build/3Dmol-min.js', false)
+        ->assertDontSee('integrity=', false);
+});
+
+it('renders the configured 3dmol script integrity attribute', function () {
+    Livewire::flushState();
+
+    Route::get('/test-molecule-integrity', fn () => Blade::render(
+        '<html><head>@livewireStyles</head><body><livewire:molecule sdf="mock data" />@livewireScripts</body></html>'
+    ));
+
+    config()->set('livewire-molecule.script_integrity', 'sha384-test-integrity');
+
+    $this->get('/test-molecule-integrity')
+        ->assertOk()
+        ->assertSee('integrity="sha384-test-integrity"', false)
+        ->assertSee('crossorigin="anonymous"', false);
+});
+
 it('omits the 3dmol script tag when script_url is null', function () {
     Livewire::flushState();
 

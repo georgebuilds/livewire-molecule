@@ -9,7 +9,8 @@
 - **Repository:** https://github.com/georgebuilds/livewire-molecule
 - **Packagist:** https://packagist.org/packages/georgebuilds/livewire-molecule
 - **License:** MIT (3Dmol.js is BSD-3-Clause)
-- **Requirements:** PHP `^8.2`, Laravel `^11.0|^12.0|^13.0`, Livewire `^4.3` (Livewire 3 users can install `^2.0.2`)
+- **Requirements:** PHP `^8.2`, Laravel `^11.56.1|^12.74.0|^13.44.1`, Livewire `^4.4.8` (Livewire 3 users can install `^2.0.2`)
+- **Laravel 11:** end-of-life since 2026-03-12 and cannot receive every current security fix. v2.3 keeps it installable; v3.0.0 (January 2027) drops Laravel 11 and PHP 8.2.
 
 ## Installation
 
@@ -57,14 +58,15 @@ Input resolution priority when multiple identifiers are provided: `sdf` > `pdb` 
 
 - `default_background`: Default viewer background color (`'#ffffff'`).
 - `timeout`: External HTTP request timeout in seconds (`10`).
-- `script_url`: Browser URL for 3Dmol.js (`'https://3dmol.csb.pitt.edu/build/3Dmol-min.js'`). Set to `null` when bundling 3Dmol.js locally (Vite/offline/strict CSP).
+- `script_url`: Browser URL for 3Dmol.js (`'https://cdn.jsdelivr.net/npm/3dmol@3.0.0/build/3Dmol-min.js'`, version-pinned). Set to `null` when bundling 3Dmol.js locally (Vite/offline/strict CSP).
+- `script_integrity`: Optional Subresource Integrity hash (`null` by default), rendered with `crossorigin="anonymous"` when set. The hash `sha384-im1q6KeE/I9CzisqKyDaaKEOraUbZkj2RCRtmq8lpMuZJTjPhLB1xXd8ZzMhxX3R` matches the default 3Dmol.js 3.0.0 asset.
 - `viewer_options`, `model_options`, `style_options`: Default option arrays passed to 3Dmol.js.
 - `cache.enabled` (`true`), `cache.ttl` (`86400`), `cache.prefix` (`'molecule_'`): Caching for external API responses.
 
 ## External Hosts
 
 - Server-side HTTPS (only when not using raw `sdf`): `files.rcsb.org`, `pubchem.ncbi.nlm.nih.gov`, `cactus.nci.nih.gov`.
-- Browser-side script (unless `script_url` is overridden or `null`): `3dmol.csb.pitt.edu`.
+- Browser-side script (unless `script_url` is overridden or `null`): `cdn.jsdelivr.net`.
 
 ## Source Files
 
@@ -72,3 +74,4 @@ Input resolution priority when multiple identifiers are provided: `sdf` > `pdb` 
 - `src/Components/Molecule.php`: Livewire component handling molecule resolution, caching, and reactive updates.
 - `resources/views/components/molecule.blade.php`: Blade view + Alpine `moleculeViewer` 3Dmol.js integration.
 - `config/livewire-molecule.php`: Package configuration.
+- `tests/Browser/workbench.spec.ts`: Playwright browser smoke test (development only).

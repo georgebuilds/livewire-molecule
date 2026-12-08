@@ -51,8 +51,8 @@
         "url": "https://georgebuilds.github.io/livewire-molecule/",
         "codeRepository": "https://github.com/georgebuilds/livewire-molecule",
         "programmingLanguage": ["PHP", "Blade", "JavaScript"],
-        "runtimePlatform": "Laravel 11-13, Livewire 4.3+, PHP 8.2-8.5",
-        "version": "2.2.0",
+        "runtimePlatform": "Laravel 11.56.1-13.44, Livewire 4.4.8+, PHP 8.2-8.5",
+        "version": "2.3.0",
         "description": "A Laravel Livewire component for 3D molecular visualization powered by 3Dmol.js.",
         "license": "https://opensource.org/licenses/MIT",
         "author": {
@@ -1187,7 +1187,7 @@
           </a>
           <span class="brand-sep" aria-hidden="true">/</span>
           <span>livewire-molecule<span class="glyph">.</span></span>
-          <span class="brand-tag">v2.2.0 · livewire 4 · mit</span>
+          <span class="brand-tag">v2.3.0 · livewire 4 · mit</span>
         </div>
 
         <nav class="links" aria-label="primary">
@@ -1204,7 +1204,7 @@
         <!-- Hero + Interactive Specimen -->
         <section class="hero" aria-labelledby="hero-title">
           <div class="pitch">
-            <span class="badge">php 8.2-8.5 · laravel 11-13 · livewire 4.3+</span>
+            <span class="badge">php 8.2-8.5 · laravel 11-13 · livewire 4.4.8+</span>
 
             <h1 class="headline" id="hero-title">
               3D molecules in Blade, <em>reactive out of the box.</em>
@@ -1288,7 +1288,7 @@
                 <div><strong>Cached lookups:</strong> <span>24h Laravel cache default plus PubChem 3D-to-2D fallback</span></div>
               </li>
               <li class="tick">
-                <div><strong>CSP-ready script:</strong> <span>override <code>script_url</code> or set <code>null</code> when bundling via Vite</span></div>
+                <div><strong>CSP-ready script:</strong> <span>version-pinned <code>3dmol@3.0.0</code> with optional <code>script_integrity</code> SRI; override or set <code>null</code> when bundling via Vite</span></div>
               </li>
             </ul>
           </div>
@@ -1450,7 +1450,9 @@
     <span class="t-ok">'default_background'</span> =&gt; <span class="t-ok">'#ffffff'</span>,
     <span class="t-ok">'timeout'</span> =&gt; <span class="t-hi">10</span>,
     <span class="t-dim">// Set to null when bundling 3Dmol.js via Vite (window.$3Dmol) or strict CSP</span>
-    <span class="t-ok">'script_url'</span> =&gt; <span class="t-ok">'https://3dmol.csb.pitt.edu/build/3Dmol-min.js'</span>,
+    <span class="t-ok">'script_url'</span> =&gt; <span class="t-ok">'https://cdn.jsdelivr.net/npm/3dmol@3.0.0/build/3Dmol-min.js'</span>,
+    <span class="t-dim">// Optional SRI hash; rendered with crossorigin="anonymous" when set</span>
+    <span class="t-ok">'script_integrity'</span> =&gt; <span class="t-teal">null</span>,
     <span class="t-ok">'viewer_options'</span> =&gt; [],
     <span class="t-ok">'model_options'</span> =&gt; [],
     <span class="t-ok">'style_options'</span> =&gt; [],
@@ -1617,21 +1619,21 @@
                   </thead>
                   <tbody>
                     <tr>
-                      <td><strong>Laravel 11</strong> (<code>^11.0</code>)</td>
+                      <td><strong>Laravel 11</strong> (<code>^11.56.1</code>) <span class="compat-no">EOL</span></td>
                       <td class="compat-yes">yes</td>
                       <td class="compat-yes">yes</td>
                       <td class="compat-yes">yes</td>
                       <td class="compat-yes">yes</td>
                     </tr>
                     <tr>
-                      <td><strong>Laravel 12</strong> (<code>^12.0</code>)</td>
+                      <td><strong>Laravel 12</strong> (<code>^12.74.0</code>)</td>
                       <td class="compat-yes">yes</td>
                       <td class="compat-yes">yes</td>
                       <td class="compat-yes">yes</td>
                       <td class="compat-yes">yes</td>
                     </tr>
                     <tr>
-                      <td><strong>Laravel 13</strong> (<code>^13.0</code>)</td>
+                      <td><strong>Laravel 13</strong> (<code>^13.44.1</code>)</td>
                       <td class="compat-no">n/a</td>
                       <td class="compat-yes">yes</td>
                       <td class="compat-yes">yes</td>
@@ -1642,8 +1644,13 @@
               </div>
               <div class="panel-pad">
                 <p>
-                  <strong>Livewire:</strong> requires <code>livewire/livewire: ^4.3</code> (Alpine.js is included with
+                  <strong>Livewire:</strong> requires <code>livewire/livewire: ^4.4.8</code> (Alpine.js is included with
                   Livewire). Projects on Livewire 3.x can install <code>georgebuilds/livewire-molecule:^2.0.2</code>.
+                </p>
+                <p>
+                  <strong>Laravel 11 is end-of-life (2026-03-12)</strong> and cannot receive every current security fix.
+                  v2.3 keeps it installable for existing apps; new projects should use Laravel 12.74+ or 13.44+.
+                  <strong>v3.0.0 (January 2027) drops Laravel 11 and PHP 8.2.</strong>
                 </p>
               </div>
             </div>
@@ -1666,8 +1673,9 @@
                 </ol>
                 <p>
                   Call the public <code>refresh()</code> Livewire action to re-resolve on demand. Browser rendering loads
-                  <code>3dmol.csb.pitt.edu/build/3Dmol-min.js</code> by default, or set <code>script_url</code> to a
-                  local path or <code>null</code> for self-bundled setups.
+                  the version-pinned <code>3dmol@3.0.0</code> asset from <code>cdn.jsdelivr.net</code> by default, or set
+                  <code>script_url</code> to a local path or <code>null</code> for self-bundled setups. Set
+                  <code>script_integrity</code> to an SRI hash for extra supply-chain protection.
                 </p>
               </div>
             </div>
@@ -1676,7 +1684,7 @@
       </main>
 
       <footer class="footnote">
-        <span>php <code>^8.2</code> · laravel <code>11-13</code> · livewire <code>^4.3</code></span>
+        <span>php <code>^8.2</code> · laravel <code>11-13</code> · livewire <code>^4.4.8</code></span>
         <span class="sep" aria-hidden="true">·</span>
         <span>3dmol.js (bsd-3-clause runtime)</span>
         <span class="sep" aria-hidden="true">·</span>
@@ -1787,7 +1795,7 @@
           },
           config: {
             cmd: 'php artisan vendor:publish --tag=molecule-config',
-            note: 'publishes <code>config/livewire-molecule.php</code> for cache TTL, timeout, and <code>script_url</code>',
+            note: 'publishes <code>config/livewire-molecule.php</code> for cache TTL, timeout, <code>script_url</code>, and <code>script_integrity</code>',
           },
           views: {
             cmd: 'php artisan vendor:publish --tag=molecule-views',
@@ -2468,7 +2476,7 @@
         renderActive();
 
         const script = document.createElement('script');
-        script.src = 'https://3dmol.csb.pitt.edu/build/3Dmol-min.js';
+        script.src = 'https://cdn.jsdelivr.net/npm/3dmol@3.0.0/build/3Dmol-min.js';
         script.async = true;
         script.onload = () => {
           if (!render3Dmol()) {

@@ -1,5 +1,6 @@
 @php
-    $scriptUrl = config('livewire-molecule.script_url', 'https://3dmol.csb.pitt.edu/build/3Dmol-min.js');
+    $scriptUrl = config('livewire-molecule.script_url', 'https://cdn.jsdelivr.net/npm/3dmol@3.0.0/build/3Dmol-min.js');
+    $scriptIntegrity = config('livewire-molecule.script_integrity');
     $resolvedMode = $mode ?? 'interactive';
     $resolvedStyle = $style ?? 'stick';
     $resolvedWidth = $width ?? '100%';
@@ -100,7 +101,13 @@
 
 @assets
 @if($scriptUrl)
-<script src="{{ $scriptUrl }}"></script>
+<script
+    src="{{ $scriptUrl }}"
+    @if($scriptIntegrity)
+        integrity="{{ $scriptIntegrity }}"
+        crossorigin="anonymous"
+    @endif
+></script>
 @endif
 <style>
     @keyframes spin {
