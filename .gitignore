@@ -9,6 +9,10 @@ package-lock.json
 .phpunit.cache/
 coverage/
 
+.playwright/
+playwright-report/
+test-results/
+
 .DS_Store
 Thumbs.db
 

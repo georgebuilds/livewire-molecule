@@ -4,13 +4,26 @@ All notable changes to `georgebuilds/livewire-molecule` are documented in this f
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [2.3.0] - 2026-12-08
+
+### Added
+
+- Version-pinned default 3Dmol.js 3.0.0 script asset (`https://cdn.jsdelivr.net/npm/3dmol@3.0.0/build/3Dmol-min.js`), replacing the unversioned `3dmol.csb.pitt.edu` URL.
+- Optional `script_integrity` config value for Subresource Integrity, rendered with `crossorigin="anonymous"` when set.
+- Playwright browser smoke test that loads the Orchestra Workbench, waits for the 3Dmol.js canvas to render, and fails on browser console errors, plus a dedicated CI job.
+- `composer audit` CI job and a `--prefer-lowest` minimum-supported dependency job.
 
 ### Changed
 
+- Raised `livewire/livewire` to `^4.4.8` and `illuminate/support` to `^11.56.1|^12.74.0|^13.44.1`, excluding versions affected by known authorization-bypass, DOM XSS, TokenGuard, and validation denial-of-service advisories.
+- Updated the PHP 8.2–8.5 by Laravel 11–13 CI matrix to install those minimum floors.
 - Switched Dependabot Composer strategy to `widen` and added `github-actions` dependency updates.
-- Hardened CI workflow: added `push` on `main`, PHP 8.5 matrix coverage, `composer validate --strict`, Pint formatting checks, `--dev` for `orchestra/testbench`, and upgraded `actions/checkout` to `v7`.
+- Hardened CI workflow: added `push` on `main`, PHP 8.5 matrix coverage, `composer validate --strict`, Pint formatting checks, `--dev` for `orchestra/testbench`, upgraded `actions/checkout` to `v7`, and upgraded `codecov/codecov-action` to `v7`.
 - Tightened `laravel/pint` to `^1.0`, widened `pestphp/pest` to support Pest 5 (`^2.0|^3.0|^4.0|^5.0`), and removed `"minimum-stability": "dev"`.
+
+### Deprecated
+
+- **Laravel 11 is end-of-life (2026-03-12) and cannot receive every current security fix.** v2.3 keeps Laravel 11.56.1+ installable for existing applications, but new projects should use Laravel 12.74+ or 13.44+. **v3.0.0 (January 2027) will drop Laravel 11 and PHP 8.2** (PHP 8.2 security support ends 2026-12-31).
 
 ### Fixed
 

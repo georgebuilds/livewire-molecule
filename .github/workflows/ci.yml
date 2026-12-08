@@ -27,13 +27,13 @@ jobs:
         include:
           - laravel: "11"
             testbench: "^9.0"
-            illuminate: "^11.0"
+            illuminate: "^11.56.1"
           - laravel: "12"
             testbench: "^10.0"
-            illuminate: "^12.0"
+            illuminate: "^12.74.0"
           - laravel: "13"
             testbench: "^11.0"
-            illuminate: "^13.0"
+            illuminate: "^13.44.1"
 
     name: "PHP ${{ matrix.php }} / Laravel ${{ matrix.laravel }}"
 
@@ -83,3 +83,88 @@ jobs:
         with:
           files: coverage.xml
           token: ${{ secrets.CODECOV_TOKEN }}
+
+  audit:
+    name: "Composer audit"
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.4"
+          tools: composer
+
+      - name: Install dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress
+
+      - name: Audit dependencies
+        run: composer audit --no-interaction
+
+  lowest:
+    name: "Lowest supported dependencies (Laravel 11.56.1)"
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.4"
+          tools: composer
+
+      # Laravel 11 is EOL and cannot receive every current security fix, so the
+      # minimum-supported set is allowed to install it. The audit job above
+      # checks the current resolution instead.
+      - name: Allow EOL Laravel 11 install under Composer security policy
+        run: composer config policy.advisories.block false
+
+      # Pin the floor set explicitly: --prefer-lowest alone can be pulled to a
+      # newer Laravel by dev-tool PHP requirements, which would stop exercising
+      # the lowest supported production dependencies.
+      - name: Pin the lowest supported dependency set
+        run: |
+          composer require "illuminate/support:^11.56.1" "livewire/livewire:^4.4.8" --no-update
+          composer require --dev "orchestra/testbench:^9.13" "pestphp/pest:^4.0" --no-update
+
+      - name: Install lowest supported dependencies
+        run: composer update --prefer-lowest --prefer-stable --no-interaction --prefer-dist --no-progress
+
+      - name: Run Pest
+        run: ./vendor/bin/pest --parallel
+
+  browser:
+    name: "Playwright browser smoke"
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.4"
+          tools: composer
+
+      - name: Install PHP dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress
+
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+
+      - name: Install browser test dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Run browser smoke test
+        run: npm run test:browser

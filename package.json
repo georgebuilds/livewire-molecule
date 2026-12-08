@@ -1,0 +1,11 @@
+{
+  "name": "livewire-molecule-browser-tests",
+  "private": true,
+  "description": "Browser smoke tests for the livewire-molecule workbench (development only)",
+  "scripts": {
+    "test:browser": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.2"
+  }
+}
