@@ -73,6 +73,23 @@ it('prefers pubchem over smiles and inchi', function () {
         ->assertSet('moleculeFormat', 'sdf');
 });
 
+it('converts inchi to sdf through cactus', function () {
+    Cache::flush();
+
+    $inchi = 'InChI=1S/C2H6O/c1-2-3/h3H,2H2,1H3';
+
+    Http::fake([
+        'https://cactus.nci.nih.gov/chemical/structure/*/sdf' => Http::response('inchi sdf'),
+    ]);
+
+    Livewire::test(Molecule::class, ['inchi' => $inchi])
+        ->assertSet('moleculeData', 'inchi sdf')
+        ->assertSet('moleculeFormat', 'sdf')
+        ->assertSet('error', null);
+
+    Http::assertSent(fn (Request $request): bool => str_contains($request->url(), rawurlencode($inchi)));
+});
+
 it('sets default mode to interactive', function () {
     Livewire::test(Molecule::class)
         ->assertSet('mode', 'interactive');
@@ -112,6 +129,37 @@ it('merges viewer options with config defaults', function () {
         ->assertSet('viewerOptions', [
             'disableFog' => true,
             'backgroundAlpha' => 0.2,
+        ]);
+});
+
+it('merges model options with config defaults', function () {
+    config()->set('livewire-molecule.model_options', [
+        'keepH' => true,
+        'doAssembly' => false,
+    ]);
+
+    Livewire::test(Molecule::class, [
+        'sdf' => 'mock data',
+        'modelOptions' => ['keepH' => false],
+    ])
+        ->assertSet('modelOptions', [
+            'keepH' => false,
+            'doAssembly' => false,
+        ]);
+});
+
+it('merges style options with config defaults', function () {
+    config()->set('livewire-molecule.style_options', [
+        'stick' => ['radius' => 0.2],
+    ]);
+
+    Livewire::test(Molecule::class, [
+        'sdf' => 'mock data',
+        'styleOptions' => ['sphere' => ['scale' => 0.5]],
+    ])
+        ->assertSet('styleOptions', [
+            'stick' => ['radius' => 0.2],
+            'sphere' => ['scale' => 0.5],
         ]);
 });
 
@@ -161,6 +209,60 @@ it('does not cache external lookups when disabled', function () {
     Http::assertSentCount(2);
 });
 
+it('uses a custom cache prefix', function () {
+    Cache::flush();
+    config()->set('livewire-molecule.cache.enabled', true);
+    config()->set('livewire-molecule.cache.prefix', 'custom_molecule_');
+
+    Http::fake([
+        'https://files.rcsb.org/download/*' => Http::response('pdb data'),
+    ]);
+
+    Livewire::test(Molecule::class, ['pdb' => '1CRN'])
+        ->assertSet('moleculeData', 'pdb data');
+
+    $expectedKey = 'custom_molecule_pdb:'.sha1('1CRN');
+
+    expect(Cache::has($expectedKey))->toBeTrue()
+        ->and(Cache::has('molecule_pdb:'.sha1('1CRN')))->toBeFalse();
+
+    Livewire::test(Molecule::class, ['pdb' => '1CRN'])
+        ->assertSet('moleculeData', 'pdb data');
+
+    Http::assertSentCount(1);
+});
+
+it('expires cached lookups after the configured ttl', function () {
+    Cache::flush();
+    config()->set('livewire-molecule.cache.enabled', true);
+    config()->set('livewire-molecule.cache.ttl', 60);
+
+    Http::fake([
+        'https://files.rcsb.org/download/*' => Http::sequence()
+            ->push('pdb v1')
+            ->push('pdb v2'),
+    ]);
+
+    Livewire::test(Molecule::class, ['pdb' => '1CRN'])
+        ->assertSet('moleculeData', 'pdb v1');
+
+    $this->travel(59)->seconds();
+
+    Livewire::test(Molecule::class, ['pdb' => '1CRN'])
+        ->assertSet('moleculeData', 'pdb v1');
+
+    Http::assertSentCount(1);
+
+    $this->travel(2)->seconds();
+
+    Livewire::test(Molecule::class, ['pdb' => '1CRN'])
+        ->assertSet('moleculeData', 'pdb v2');
+
+    Http::assertSentCount(2);
+
+    $this->travelBack();
+});
+
 it('surfaces http errors from pdb', function () {
     Http::fake([
         'https://files.rcsb.org/download/*' => Http::response('nope', 500),
@@ -169,6 +271,26 @@ it('surfaces http errors from pdb', function () {
     Livewire::test(Molecule::class, ['pdb' => '1CRN'])
         ->assertSet('moleculeData', null)
         ->assertSet('error', 'Failed to fetch PDB structure: 1CRN (HTTP 500)');
+});
+
+it('surfaces empty response errors from pdb', function () {
+    Http::fake([
+        'https://files.rcsb.org/download/*' => Http::response('', 200),
+    ]);
+
+    Livewire::test(Molecule::class, ['pdb' => '1CRN'])
+        ->assertSet('moleculeData', null)
+        ->assertSet('error', 'PDB API returned empty data for: 1CRN');
+});
+
+it('surfaces connection errors from pdb', function () {
+    Http::fake(function (): void {
+        throw new ConnectionException('connection failed');
+    });
+
+    Livewire::test(Molecule::class, ['pdb' => '1CRN'])
+        ->assertSet('moleculeData', null)
+        ->assertSet('error', 'Cannot connect to PDB API. Your server may block outbound HTTP requests. Error: connection failed');
 });
 
 it('surfaces empty response errors from pubchem', function () {
@@ -181,12 +303,87 @@ it('surfaces empty response errors from pubchem', function () {
         ->assertSet('error', 'PubChem API returned empty data for CID: 2244');
 });
 
+it('surfaces http errors from pubchem', function () {
+    Http::fake([
+        'https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/cid/*' => Http::response('nope', 500),
+    ]);
+
+    Livewire::test(Molecule::class, ['pubchemCid' => '2244'])
+        ->assertSet('moleculeData', null)
+        ->assertSet('error', 'Failed to fetch PubChem compound: 2244 (HTTP 500)');
+});
+
+it('surfaces http errors from the pubchem 2d fallback', function () {
+    Http::fake([
+        'https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/cid/2244/SDF?record_type=3d' => Http::response('Not found', 404),
+        'https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/cid/2244/SDF' => Http::response('nope', 500),
+    ]);
+
+    Livewire::test(Molecule::class, ['pubchemCid' => '2244'])
+        ->assertSet('moleculeData', null)
+        ->assertSet('error', 'Failed to fetch PubChem compound: 2244 (HTTP 500)');
+});
+
+it('surfaces connection errors from pubchem', function () {
+    Http::fake(function (): void {
+        throw new ConnectionException('connection failed');
+    });
+
+    Livewire::test(Molecule::class, ['pubchemCid' => '2244'])
+        ->assertSet('moleculeData', null)
+        ->assertSet('error', 'Cannot connect to PubChem API. Your server may block outbound HTTP requests. Error: connection failed');
+});
+
+it('surfaces empty response errors from cactus for smiles', function () {
+    Http::fake([
+        'https://cactus.nci.nih.gov/chemical/structure/*/sdf' => Http::response('', 200),
+    ]);
+
+    Livewire::test(Molecule::class, ['smiles' => 'CCO'])
+        ->assertSet('moleculeData', null)
+        ->assertSet('error', 'NCI CACTUS API returned empty data for SMILES: CCO');
+});
+
+it('surfaces http errors from cactus for inchi', function () {
+    $inchi = 'InChI=1S/C2H6O/c1-2-3/h3H,2H2,1H3';
+
+    Http::fake([
+        'https://cactus.nci.nih.gov/chemical/structure/*/sdf' => Http::response('nope', 500),
+    ]);
+
+    Livewire::test(Molecule::class, ['inchi' => $inchi])
+        ->assertSet('moleculeData', null)
+        ->assertSet('error', 'Failed to convert InChI to 3D structure (HTTP 500). The InChI string may be invalid.');
+});
+
+it('surfaces empty response errors from cactus for inchi', function () {
+    $inchi = 'InChI=1S/C2H6O/c1-2-3/h3H,2H2,1H3';
+
+    Http::fake([
+        'https://cactus.nci.nih.gov/chemical/structure/*/sdf' => Http::response('', 200),
+    ]);
+
+    Livewire::test(Molecule::class, ['inchi' => $inchi])
+        ->assertSet('moleculeData', null)
+        ->assertSet('error', "NCI CACTUS API returned empty data for InChI: {$inchi}");
+});
+
 it('surfaces connection errors from cactus', function () {
     Http::fake(function (): void {
         throw new ConnectionException('connection failed');
     });
 
     Livewire::test(Molecule::class, ['smiles' => 'CCO'])
+        ->assertSet('moleculeData', null)
+        ->assertSet('error', 'Cannot connect to NCI CACTUS API. Your server may block outbound HTTP requests. Error: connection failed');
+});
+
+it('surfaces connection errors from cactus for inchi', function () {
+    Http::fake(function (): void {
+        throw new ConnectionException('connection failed');
+    });
+
+    Livewire::test(Molecule::class, ['inchi' => 'InChI=1S/C2H6O/c1-2-3/h3H,2H2,1H3'])
         ->assertSet('moleculeData', null)
         ->assertSet('error', 'Cannot connect to NCI CACTUS API. Your server may block outbound HTTP requests. Error: connection failed');
 });

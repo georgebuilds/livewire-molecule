@@ -41,7 +41,7 @@ return [
 
     /**
      * Default options passed to viewer.addModel(...).
-     * Merge behavior: component props override these defaults.
+     * Merge behavior: component props override these defaults at the top level.
      *
      * Example: ['keepH' => true, 'doAssembly' => false]
      * Docs: https://3dmol.csb.pitt.edu/doc/GLViewer.html#addModel
@@ -50,6 +50,8 @@ return [
 
     /**
      * Default style overrides merged into the base style map.
+     * Merge behavior: component props override these defaults at the top level;
+     * the resulting style groups are deep-merged into the selected base style in the browser.
      *
      * Example: ['stick' => ['radius' => 0.2]]
      * Docs: https://3dmol.csb.pitt.edu/doc/GLViewer.html#setStyle
