@@ -120,6 +120,8 @@ Pass additional 3Dmol.js options through the Livewire wrapper:
 />
 ```
 
+Config defaults in `viewer_options`, `model_options`, and `style_options` are merged with these props at the top level, so a prop value replaces the configured value for the same key. Style groups are then deep-merged into the selected base style in the browser.
+
 ### Reactive Updates
 
 Bind props from a parent Livewire component and the viewer updates automatically when molecule identifiers or display options change:
