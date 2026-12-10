@@ -4,7 +4,7 @@
 
 | Version | Supported |
 | ------- | --------- |
-| 3.0.x   | Yes (release pending) |
+| 3.0.x   | Yes |
 | 2.3.x   | Security fixes only |
 | < 2.3   | No        |
 
