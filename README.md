@@ -21,8 +21,8 @@ A Laravel Livewire component for 3D molecular visualization powered by [3DMol.js
 
 ## Requirements
 
-- PHP 8.2+ *(PHP 8.2 security support ends 2026-12-31)*
-- Laravel 11.56.1+, 12.74.0+, or 13.44.1+
+- PHP 8.3+ *(PHP 8.2 security support ends 2026-12-31)*
+- Laravel 12.74.0+ or 13.44.1+
 - Livewire 4.4.8+ *(for Livewire 3.x, install `georgebuilds/livewire-molecule:^2.0.2`)*
 - Alpine.js (included with Livewire)
 
@@ -30,11 +30,10 @@ A Laravel Livewire component for 3D molecular visualization powered by [3DMol.js
 
 | Laravel | Constraint | Status |
 |---------|------------|--------|
-| 11 | `^11.56.1` | **End of life (2026-03-12).** Cannot receive every current security fix. |
 | 12 | `^12.74.0` | Supported (security fixes until 2027-02-24). |
 | 13 | `^13.44.1` | Supported (until 2028-03-17). |
 
-> **Laravel 11 is end-of-life.** v2.3 keeps Laravel 11 installable for existing applications, but even the latest Laravel 11 release cannot receive every current security fix, so Composer may report advisories that upstream will not patch on that branch. New projects should use Laravel 12.74+ or 13.44+. **v3.0.0 (January 2027) will drop Laravel 11 and PHP 8.2.**
+> **v3 requires PHP 8.3+ and Laravel 12.74+ or 13.44+.** Laravel 11 and PHP 8.2 are no longer supported. Applications that still need Laravel 11 or PHP 8.2 should stay on `georgebuilds/livewire-molecule:^2.3`.
 
 ## Installation
 
@@ -296,6 +295,20 @@ And ensure your browser / Content Security Policy allows loading `cdn.jsdelivr.n
 ```blade
 <livewire:molecule :sdf="$sdfData" />
 ```
+
+## Upgrade Guide (v2 → v3)
+
+v3 drops Laravel 11 and PHP 8.2 support. The component API, configuration keys, and published assets are unchanged.
+
+1. Upgrade the application to PHP 8.3 or newer.
+2. Upgrade Laravel to 12.74.0+ or 13.44.1+, and Livewire to 4.4.8+.
+3. Update the package:
+
+```bash
+composer require georgebuilds/livewire-molecule:^3.0
+```
+
+Applications that cannot move off Laravel 11 or PHP 8.2 should stay on `georgebuilds/livewire-molecule:^2.3`.
 
 ## Upgrade Guide (v1 → v2)
 

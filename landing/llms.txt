@@ -14,12 +14,12 @@
 
 ## Requirements
 
-- PHP: `^8.2` (CI tested on PHP 8.2, 8.3, 8.4, and 8.5; Laravel 13 requires PHP 8.3+)
-- Laravel (`illuminate/support`): `^11.56.1|^12.74.0|^13.44.1`
+- PHP: `^8.3` (CI tested on PHP 8.3, 8.4, and 8.5)
+- Laravel (`illuminate/support`): `^12.74.0|^13.44.1`
 - Livewire (`livewire/livewire`): `^4.4.8` (for Livewire 3.x, install `^2.0.2`)
 - Alpine.js (included with Livewire)
 
-**Laravel 11 is end-of-life (2026-03-12)** and cannot receive every current security fix. v2.3 keeps Laravel 11.56.1+ installable for existing applications; new projects should use Laravel 12.74+ or 13.44+. v3.0.0 (January 2027) will drop Laravel 11 and PHP 8.2.
+**v3 drops Laravel 11 and PHP 8.2.** Applications that need Laravel 11 or PHP 8.2 should stay on `georgebuilds/livewire-molecule:^2.3`.
 
 ## Installation
 

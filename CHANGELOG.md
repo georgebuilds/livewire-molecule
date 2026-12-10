@@ -4,6 +4,21 @@ All notable changes to `georgebuilds/livewire-molecule` are documented in this f
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.0.0] - 2026-12-09
+
+### Removed
+
+- **Breaking:** Dropped Laravel 11 support. Laravel 12.74.0+ or 13.44.1+ is required.
+- **Breaking:** Dropped PHP 8.2 support. PHP 8.3+ is required.
+
+### Changed
+
+- Updated `orchestra/testbench` to `^10.0|^11.0` and removed the Laravel 11 test matrix leg.
+- Updated the CI matrix to PHP 8.3-8.5 and Laravel 12-13, and removed the temporary Composer security-policy override for the end-of-life Laravel 11 install.
+- Retained the v2.3 security floors: `livewire/livewire` `^4.4.8` and `illuminate/support` `^12.74.0|^13.44.1`.
+- Updated README, SECURITY, CONTRIBUTING, `llms.txt`, and the landing page requirement tables for the new support window.
+- The component API, configuration keys, and published assets are unchanged.
+
 ## [2.3.0] - 2026-12-08
 
 ### Added

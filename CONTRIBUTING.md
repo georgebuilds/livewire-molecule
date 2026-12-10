@@ -4,9 +4,9 @@ Thanks for helping improve Livewire Molecule. This project is a Laravel Livewire
 
 ## Development setup
 
-- PHP 8.2+
+- PHP 8.3+
 - Composer
-- Laravel 11.56.1+, 12.74.0+, or 13.44.1+ (with Livewire 4.4.8+)
+- Laravel 12.74.0+ or 13.44.1+ (with Livewire 4.4.8+)
 - Node.js 22+ and Playwright for the browser smoke test
 
 Install dependencies (or bootstrap a fresh git worktree):
