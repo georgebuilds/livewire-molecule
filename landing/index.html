@@ -2398,13 +2398,12 @@
         function renderActive() {
           syncButtons();
           updateMetadata();
-          if (state.use3Dmol && state.viewer) {
-            render3Dmol();
-          } else {
-            fbCanvas.style.cursor = state.mode === 'interactive' ? 'grab' : 'default';
-            fbCanvas.style.pointerEvents = state.mode === 'interactive' ? 'auto' : 'none';
-            startFallbackLoop();
-          }
+          if (state.use3Dmol && state.viewer && render3Dmol()) return;
+
+          badgeEl.textContent = '3d canvas · sdf';
+          fbCanvas.style.cursor = state.mode === 'interactive' ? 'grab' : 'default';
+          fbCanvas.style.pointerEvents = state.mode === 'interactive' ? 'auto' : 'none';
+          startFallbackLoop();
         }
 
         // Bind showcase controls
@@ -2461,7 +2460,6 @@
         });
 
         // Start immediately with the 3D canvas renderer, then upgrade to 3Dmol.js if CDN + WebGL succeed.
-        badgeEl.textContent = '3d canvas · sdf';
         dmolEl.style.display = 'none';
         renderActive();
 
@@ -2469,13 +2467,7 @@
         script.src = 'https://cdn.jsdelivr.net/npm/3dmol@3.0.0/build/3Dmol-min.js';
         script.async = true;
         script.onload = () => {
-          if (!render3Dmol()) {
-            badgeEl.textContent = '3d canvas · sdf';
-            renderActive();
-          }
-        };
-        script.onerror = () => {
-          badgeEl.textContent = '3d canvas · sdf';
+          if (!render3Dmol()) renderActive();
         };
         document.head.appendChild(script);
       })();

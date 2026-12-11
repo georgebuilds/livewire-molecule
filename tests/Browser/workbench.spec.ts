@@ -31,3 +31,44 @@ test('workbench renders a 3Dmol canvas without console errors', async ({ page })
 
   expect(consoleErrors).toEqual([]);
 });
+
+test('rebuilds once when molecule data and format change together', async ({ page }) => {
+  await page.route('**/3dmol@*/build/3Dmol-min.js', (route) => route.fulfill({
+    contentType: 'application/javascript',
+    body: `
+      window.$3Dmol = {
+        createViewer(element) {
+          const builds = Number(element.dataset.builds || 0);
+          element.dataset.builds = builds + 1;
+          return {
+            addModel(data, format) { element.dataset.lastModel = format + ':' + data; },
+            clear() {},
+            setStyle() {},
+            rotate() {},
+            zoomTo() {},
+            render() {},
+          };
+        },
+      };
+    `,
+  }));
+  await page.goto('/');
+
+  const component = page.locator('.molecule-viewer-container').first();
+  const viewer = component.locator('[x-ref="viewer"]');
+  await expect(viewer).toHaveAttribute('data-builds', '1');
+
+  await component.evaluate(async (element) => {
+    const id = element.getAttribute('wire:id');
+    const livewire = (window as unknown as {
+      Livewire: { find(id: string | null): { $set(name: string, value: string, live: boolean): void } };
+    }).Livewire;
+    const molecule = livewire.find(id);
+    molecule.$set('moleculeData', 'updated model', false);
+    molecule.$set('moleculeFormat', 'pdb', false);
+    await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+  });
+
+  await expect(viewer).toHaveAttribute('data-last-model', 'pdb:updated model');
+  await expect(viewer).toHaveAttribute('data-builds', '2');
+});

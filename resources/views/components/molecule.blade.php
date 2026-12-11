@@ -123,6 +123,8 @@
         viewer: null,
         rotationInterval: null,
         loadTimer: null,
+        rebuildPending: false,
+        destroyed: false,
         loading: true,
         clientError: null,
         config: { ...initialConfig },
@@ -146,19 +148,13 @@
 
         init() {
             this.syncFromWire();
-
-            this.$nextTick(() => {
-                this.createViewer();
-            });
+            this.scheduleRebuild();
 
             if (!this.$wire || typeof this.$wire.$watch !== 'function') {
                 return;
             }
 
-            const rebuildViewer = () => {
-                this.syncFromWire();
-                this.$nextTick(() => this.createViewer());
-            };
+            const rebuildViewer = () => this.scheduleRebuild();
 
             const restyleViewer = () => {
                 this.syncFromWire();
@@ -166,7 +162,7 @@
                     this.applyStyle();
                     this.viewer.render();
                 } else {
-                    this.$nextTick(() => this.createViewer());
+                    this.scheduleRebuild();
                 }
             };
 
@@ -196,6 +192,16 @@
 
             this.$wire.$watch('width', resizeViewer);
             this.$wire.$watch('height', resizeViewer);
+        },
+
+        scheduleRebuild() {
+            if (this.rebuildPending || this.destroyed) return;
+
+            this.rebuildPending = true;
+            this.$nextTick(() => {
+                this.rebuildPending = false;
+                if (!this.destroyed) this.createViewer();
+            });
         },
 
         clearLoadTimer() {
@@ -360,6 +366,7 @@
         },
 
         destroy() {
+            this.destroyed = true;
             this.clearViewer();
         },
     }));
