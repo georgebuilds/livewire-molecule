@@ -32,7 +32,7 @@ test('workbench renders a 3Dmol canvas without console errors', async ({ page })
   expect(consoleErrors).toEqual([]);
 });
 
-test('rebuilds once when molecule data and format change together', async ({ page }) => {
+test('batches molecule updates and cancels a pending rebuild on teardown', async ({ page }) => {
   await page.route('**/3dmol@*/build/3Dmol-min.js', (route) => route.fulfill({
     contentType: 'application/javascript',
     body: `
@@ -71,4 +71,23 @@ test('rebuilds once when molecule data and format change together', async ({ pag
 
   await expect(viewer).toHaveAttribute('data-last-model', 'pdb:updated model');
   await expect(viewer).toHaveAttribute('data-builds', '2');
+
+  const teardown = await component.evaluate(async (element) => {
+    const alpine = (window as unknown as {
+      Alpine: {
+        $data(element: Element): { scheduleRebuild(): void; rebuildPending: boolean; createViewer(): void };
+        nextTick(): Promise<void>;
+      };
+    }).Alpine;
+    const data = alpine.$data(element);
+    let rebuilds = 0;
+    data.createViewer = () => { rebuilds++; };
+    data.scheduleRebuild();
+    const queued = data.rebuildPending;
+    element.remove();
+    await alpine.nextTick();
+    return { queued, rebuilds };
+  });
+
+  expect(teardown).toEqual({ queued: true, rebuilds: 0 });
 });

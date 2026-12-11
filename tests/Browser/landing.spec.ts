@@ -1,6 +1,9 @@
 import { expect, test } from '@playwright/test';
 
 test('redraws the fallback canvas when a WebGL preset change fails', async ({ page }) => {
+  const pageErrors: string[] = [];
+  page.on('pageerror', (error) => pageErrors.push(error.message));
+
   await page.route('**/quality-pass-landing', (route) => route.fulfill({
     path: 'landing/index.html',
     contentType: 'text/html',
@@ -18,6 +21,7 @@ test('redraws the fallback canvas when a WebGL preset change fails', async ({ pa
               loaded = true;
             },
             setStyle() {},
+            rotate() {},
             zoomTo() {},
             render() {},
           };
@@ -29,9 +33,16 @@ test('redraws the fallback canvas when a WebGL preset change fails', async ({ pa
     const clearRect = CanvasRenderingContext2D.prototype.clearRect;
     CanvasRenderingContext2D.prototype.clearRect = function (...args) {
       if (this.canvas.id === 'fallback-canvas') {
-        this.canvas.dataset.lastPreset = document.querySelector<HTMLElement>('[data-preset][aria-selected="true"]')?.dataset.preset;
+        this.canvas.dataset.atomsDrawn = '0';
       }
       return clearRect.apply(this, args);
+    };
+    const arc = CanvasRenderingContext2D.prototype.arc;
+    CanvasRenderingContext2D.prototype.arc = function (...args) {
+      if (this.canvas.id === 'fallback-canvas') {
+        this.canvas.dataset.atomsDrawn = String(Number(this.canvas.dataset.atomsDrawn) + 1);
+      }
+      return arc.apply(this, args);
     };
   });
   await page.goto('/quality-pass-landing');
@@ -42,6 +53,7 @@ test('redraws the fallback canvas when a WebGL preset change fails', async ({ pa
 
   const fallback = page.locator('#fallback-canvas');
   await expect(fallback).toBeVisible();
-  await expect(fallback).toHaveAttribute('data-last-preset', 'caffeine');
+  await expect(fallback).toHaveAttribute('data-atoms-drawn', '24');
   await expect(badge).toHaveText('3d canvas · sdf');
+  expect(pageErrors).toEqual([]);
 });
