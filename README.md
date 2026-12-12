@@ -15,7 +15,7 @@ A Laravel Livewire component for 3D molecular visualization powered by [3DMol.js
 - 🧪 Multiple input formats: SMILES, InChI, PDB ID, PubChem CID (3D conformers with 2D fallback), or raw SDF data
 - 🎨 Multiple visualization styles: `stick`, `sphere`, `ball-and-stick`, `cartoon`, `line`, `cross`
 - 🔄 Three display modes: `interactive`, `rotating`, `static`
-- ⚡ Reactive updates with Livewire parent components
+- ⚡ Reactive molecule, mode, style, width, and height updates from Livewire parent components
 - 🎯 Automatic 3D coordinate generation from SMILES/InChI
 - 🔒 Configurable 3Dmol.js script URL for self-hosting, offline, or strict CSP setups
 
@@ -123,7 +123,11 @@ Config defaults in `viewer_options`, `model_options`, and `style_options` are me
 
 ### Reactive Updates
 
-Bind props from a parent Livewire component and the viewer updates automatically when molecule identifiers or display options change:
+The viewer updates automatically when a bound molecule input or the `mode`, `style`, `width`, or `height` prop changes in a parent Livewire component.
+
+The component reads `background-color`, `viewer-options`, `model-options`, and `style-options` when it mounts. Remount the component to apply new values from the parent.
+
+The example below binds molecule, style, and mode props from a parent.
 
 ```php
 // app/Livewire/MoleculeExplorer.php
@@ -182,12 +186,12 @@ You can also trigger a manual re-resolution from within the component via its pu
 | `sdf` | `?string` | `null` | Yes | Raw SDF content (no external API calls) |
 | `mode` | `string` | `'interactive'` | Yes | `'interactive'`, `'rotating'`, or `'static'` |
 | `style` | `string` | `'stick'` | Yes | `'stick'`, `'sphere'`, `'ball-and-stick'`, `'cartoon'`, `'line'`, or `'cross'` |
-| `background-color` | `?string` | config (`'#ffffff'`) | No | Viewer background CSS color |
+| `background-color` | `?string` | config (`'#ffffff'`) | No (mount only) | Viewer background CSS color |
 | `width` | `string` | `'100%'` | Yes | Container CSS width |
 | `height` | `string` | `'400px'` | Yes | Container CSS height |
-| `viewer-options` | `array` | config (`[]`) | No | Extra options passed to `$3Dmol.createViewer()` |
-| `model-options` | `array` | config (`[]`) | No | Extra options passed to `viewer.addModel()` |
-| `style-options` | `array` | config (`[]`) | No | Style overrides deep-merged into `viewer.setStyle()` |
+| `viewer-options` | `array` | config (`[]`) | No (mount only) | Extra options passed to `$3Dmol.createViewer()` |
+| `model-options` | `array` | config (`[]`) | No (mount only) | Extra options passed to `viewer.addModel()` |
+| `style-options` | `array` | config (`[]`) | No (mount only) | Style overrides deep-merged into `viewer.setStyle()` |
 
 ## Configuration
 
