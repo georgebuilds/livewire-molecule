@@ -1,5 +1,33 @@
 import { expect, test } from '@playwright/test';
 
+test('copies the selected Vue and Livewire examples', async ({ context, page }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.route('**/snippet-playground', (route) => route.fulfill({
+    path: 'landing/index.html',
+    contentType: 'text/html',
+  }));
+  await page.route('**/3dmol@*/build/3Dmol-min.js', (route) => route.abort());
+  await page.goto('/snippet-playground');
+
+  await page.locator('[data-preset="caffeine"]').click();
+  await page.locator('[data-style="sphere"]').click();
+  await page.locator('[data-mode="static"]').click();
+
+  const blade = page.locator('#blade-snippet');
+  const vue = page.locator('#vue-snippet');
+  await expect(blade).toContainText('smiles="Cn1cnc2c1c(=O)n(c(=O)n2C)C" style="sphere" mode="static"');
+  await expect(vue).toContainText("./molecules/caffeine.sdf?raw");
+  await expect(vue).toContainText('representation="sphere" mode="static"');
+  await expect(page.getByRole('link', { name: 'Run the Camavel example' })).toHaveAttribute(
+    'href', 'https://github.com/georgebuilds/livewire-molecule/tree/main/examples/camavel',
+  );
+
+  await page.getByRole('button', { name: 'Copy Vue + Inertia snippet' }).click();
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe((await vue.textContent())?.trim());
+  await page.getByRole('button', { name: 'Copy PHP + Livewire snippet' }).click();
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe((await blade.textContent())?.trim());
+});
+
 test('redraws the fallback canvas when a WebGL preset change fails', async ({ page }) => {
   const pageErrors: string[] = [];
   page.on('pageerror', (error) => pageErrors.push(error.message));

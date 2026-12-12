@@ -7,6 +7,7 @@
 ## Links
 
 - Landing page: https://georgebuilds.github.io/livewire-molecule/
+- Runnable Camavel Vue + Inertia example: https://github.com/georgebuilds/livewire-molecule/tree/main/examples/camavel (bundled raw SDF, client-side WebGL)
 - Repository: https://github.com/georgebuilds/livewire-molecule
 - Packagist: https://packagist.org/packages/georgebuilds/livewire-molecule
 - Maintainer: https://georgebuilds.com
