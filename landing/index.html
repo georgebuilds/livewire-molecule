@@ -845,6 +845,22 @@
       .spec-cmdbar .blade-tag {
         color: var(--teal);
       }
+      .spec-snippet-label {
+        padding: 9px 14px;
+        border-top: 1px solid var(--frame);
+        font-size: 12px;
+        color: var(--bone);
+      }
+      .spec-cmdbar pre {
+        margin: 0;
+        line-height: 1.6;
+      }
+      .spec-cmdbar .vue-tag {
+        color: var(--teal);
+      }
+      .spec-foot a {
+        color: var(--teal);
+      }
 
       .spec-foot {
         padding: 9px 14px;
@@ -1353,12 +1369,29 @@
                 <span class="viewer-hint" id="viewer-hint">auto-rotating on Y axis</span>
               </div>
 
+              <div class="spec-snippet-label">PHP + Livewire</div>
               <div class="spec-cmdbar">
                 <span class="prompt" aria-hidden="true">&gt;</span>
                 <div class="cmd-scroll">
                   <code class="cmd blade-tag" id="blade-snippet">&lt;livewire:molecule pubchem-cid="2244" style="ball-and-stick" mode="rotating" /&gt;</code>
                 </div>
-                <button class="copy" type="button" data-copy-target="blade-snippet">copy</button>
+                <button class="copy" type="button" data-copy-target="blade-snippet" aria-label="Copy PHP + Livewire snippet">copy</button>
+              </div>
+              <div class="spec-snippet-label">Vue + Inertia</div>
+              <div class="spec-cmdbar">
+                <pre class="cmd-scroll"><code class="cmd vue-tag" id="vue-snippet">&lt;script setup lang="ts"&gt;
+import MoleculeViewer from './MoleculeViewer.vue'
+import sdf from './molecules/aspirin.sdf?raw'
+&lt;/script&gt;
+
+&lt;template&gt;
+  &lt;MoleculeViewer :sdf="sdf" representation="ball-and-stick" mode="rotating" /&gt;
+&lt;/template&gt;</code></pre>
+                <button class="copy" type="button" data-copy-target="vue-snippet" aria-label="Copy Vue + Inertia snippet">copy</button>
+              </div>
+              <div class="spec-foot">
+                <span>Vue example: bundled raw SDF and client-side 3Dmol.js. Identifier lookup and server caching are PHP features.</span>
+                <a href="https://github.com/georgebuilds/livewire-molecule/tree/main/examples/camavel">Run the Camavel example</a>
               </div>
 
               <div class="spec-foot">
@@ -2043,6 +2076,7 @@
         const metaEl = document.getElementById('mol-meta');
         const hintEl = document.getElementById('viewer-hint');
         const snippetEl = document.getElementById('blade-snippet');
+        const vueSnippetEl = document.getElementById('vue-snippet');
 
         const presetTabs = Array.from(document.querySelectorAll('[data-preset]'));
         const styleBtns = Array.from(document.querySelectorAll('[data-style]'));
@@ -2072,6 +2106,16 @@
           if (state.style !== 'stick') parts.push('style="' + state.style + '"');
           if (state.mode !== 'interactive') parts.push('mode="' + state.mode + '"');
           snippetEl.textContent = '<livewire:molecule ' + parts.join(' ') + ' />';
+          vueSnippetEl.textContent = [
+            '<script setup lang="ts">',
+            "import MoleculeViewer from './MoleculeViewer.vue'",
+            "import sdf from './molecules/" + state.preset + ".sdf?raw'",
+            '</' + 'script>',
+            '',
+            '<template>',
+            '  <MoleculeViewer :sdf="sdf" representation="' + state.style + '" mode="' + state.mode + '" />',
+            '</template>',
+          ].join('\n');
 
           if (state.mode === 'rotating') {
             hintEl.textContent = 'auto-rotating on Y axis';

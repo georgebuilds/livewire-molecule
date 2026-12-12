@@ -337,6 +337,10 @@ config('molecule.default_background');
 config('livewire-molecule.default_background');
 ```
 
+## Camavel Vue + Inertia example
+
+The [playground](https://georgebuilds.github.io/livewire-molecule/) generates Vue and Livewire snippets from the selected molecule, representation, and display mode. The [runnable Camavel example](examples/camavel/) uses bundled raw SDF with client-side 3Dmol.js and WebGL. Structure lookup and server-side caching are part of the PHP component.
+
 ## Local Development
 
 To preview the component in a real browser while working on the package:
