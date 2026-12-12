@@ -15,4 +15,4 @@ camavel migrate
 camavel dev
 ```
 
-When building Camavel from its v0.2.0 source checkout, add `--framework-path /absolute/path/to/camavel` to the first command. Open the URL printed by `camavel dev`NaN`resources/js/pages/Home.vue`. The setup step copies each playground preset into that scaffold's `resources/js/pages/molecules/` directory.
+When building Camavel from its v0.2.0 source checkout, add `--framework-path /absolute/path/to/camavel` to the first command. Open the URL printed by `camavel dev`. To try a snippet from the playground, replace `resources/js/pages/Home.vue` with the copied code. The setup step copies each playground preset into the scaffold's `resources/js/pages/molecules/` directory.
