@@ -416,3 +416,5 @@ npm run test:browser
 MIT License. See [LICENSE](LICENSE) for details.
 
 This package loads [3DMol.js](https://3dmol.csb.pitt.edu/) 3.0.0 (licensed under BSD-3-Clause) at runtime from a version-pinned CDN asset by default.
+
+For local test commands, see [Contributing](CONTRIBUTING.md).
