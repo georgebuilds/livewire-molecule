@@ -8,6 +8,8 @@
 
 A Laravel Livewire component for 3D molecular visualization powered by [3DMol.js](https://3dmol.csb.pitt.edu/).
 
+[Rotate aspirin in your browser and copy the Livewire component.](https://georgebuilds.github.io/livewire-molecule/#dmol-container)
+
 <img src="./.github/molecules.png" alt="Molecule visualization" />
 
 ## Features
