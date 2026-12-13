@@ -418,3 +418,5 @@ MIT License. See [LICENSE](LICENSE) for details.
 This package loads [3DMol.js](https://3dmol.csb.pitt.edu/) 3.0.0 (licensed under BSD-3-Clause) at runtime from a version-pinned CDN asset by default.
 
 See the [development guide](CONTRIBUTING.md) for local verification.
+
+[Fixture target](does-not-exist-fixture.md)
