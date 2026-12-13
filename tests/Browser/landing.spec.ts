@@ -24,7 +24,7 @@ test('copies the selected Vue and Livewire examples', async ({ context, page }) 
 
   await page.getByRole('button', { name: 'Copy Vue + Inertia snippet' }).click();
   await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe((await vue.textContent())?.trim());
-  await page.getByRole('button', { name: 'Copy PHP + Livewire snippet' }).click();
+  await page.getByRole('button', { name: 'Copy Blade + Livewire snippet' }).click();
   await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe((await blade.textContent())?.trim());
 });
 
