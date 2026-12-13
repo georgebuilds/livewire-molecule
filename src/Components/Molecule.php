@@ -325,3 +325,4 @@ class Molecule extends Component
         return view($viewName);
     }
 }
+
