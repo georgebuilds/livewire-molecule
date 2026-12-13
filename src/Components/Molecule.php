@@ -1,5 +1,6 @@
 <?php
 
+// Temporary mixed-change CI fixture.
 namespace GeorgeBuilds\Molecule\Components;
 
 use Closure;
@@ -325,4 +326,3 @@ class Molecule extends Component
         return view($viewName);
     }
 }
-
