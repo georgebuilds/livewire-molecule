@@ -9,8 +9,12 @@
 - **Repository:** https://github.com/georgebuilds/livewire-molecule
 - **Packagist:** https://packagist.org/packages/georgebuilds/livewire-molecule
 - **License:** MIT (3Dmol.js is BSD-3-Clause)
-- **Requirements:** PHP `^8.3`, Laravel `^12.74.0|^13.44.1`, Livewire `^4.4.8` (Livewire 3 users can install `^2.0.2`)
-- **Support window:** v3 drops Laravel 11 and PHP 8.2. Applications that need Laravel 11 or PHP 8.2 should stay on `^2.3`.
+- **Requirements:** PHP `^8.3`, Laravel `^12.74.0|^13.44.1`, Livewire `^4.4.8` (Livewire 3 users can install `~2.0.2`)
+- **Support window:** v3 drops Laravel 11 and PHP 8.2. Livewire 4 applications that need Laravel 11 or PHP 8.2 should stay on `^2.3`.
+
+## First render
+
+Follow the [Blade quickstart](https://github.com/georgebuilds/livewire-molecule#render-aspirin-in-blade) to copy aspirin from the viewer into a fresh Laravel welcome view. PHP resolves CID 2244 via PubChem. The browser loads 3Dmol.js from jsDelivr and renders with WebGL. The separate [Camavel Vue + Inertia example](https://github.com/georgebuilds/livewire-molecule/tree/main/examples/camavel) imports its own Vue component and bundled SDF.
 
 ## Installation
 

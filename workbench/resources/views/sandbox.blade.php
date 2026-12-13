@@ -152,6 +152,7 @@ SDF;
         </div>
     </div>
 
+    @unless (request()->boolean('inline_only'))
     <div class="card">
         <div class="card-label">
             <strong>Aspirin — PubChem CID</strong>
@@ -221,7 +222,7 @@ SDF;
             <livewire:molecule smiles="NOT_A_SMILES" height="300px" background-color="#1a1f2e" />
         </div>
     </div>
-
+    @endunless
 </div>
 
 @livewireScripts

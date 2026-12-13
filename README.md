@@ -12,6 +12,32 @@ A Laravel Livewire component for 3D molecular visualization powered by [3DMol.js
 
 <img src="./.github/molecules.png" alt="Molecule visualization" />
 
+## Render aspirin in Blade
+
+Choose **Blade + Livewire** when your Laravel page is a `.blade.php` view. The component looks up the PubChem ID on your server and caches the structure. Choose **Vue + Inertia** for a Vue page using the [Camavel example](https://github.com/georgebuilds/livewire-molecule/tree/main/examples/camavel). That path uses Camavel v0.2.0 with its pinned toolchain and Node.js 24+. The snippet imports the example’s Vue component and bundled SDF file.
+
+For a fresh Blade app, use Composer 2 and PHP 8.3+ with [Laravel’s required PHP extensions](https://laravel.com/docs/12.x/deployment#server-requirements), including PDO SQLite for the default database and the DOM and XML extensions for the scaffold’s development dependencies. The package requires Laravel `^12.74.0` or `^13.44.1` and installs Livewire `^4.4.8` with Alpine.js. The aspirin lookup needs HTTPS from PHP to `pubchem.ncbi.nlm.nih.gov`, and the browser needs WebGL and access to `cdn.jsdelivr.net` for 3Dmol.js.
+
+```bash
+composer create-project laravel/laravel aspirin "^12.0"
+cd aspirin
+composer require "georgebuilds/livewire-molecule:^3.0"
+```
+
+Open the [aspirin viewer](https://georgebuilds.github.io/livewire-molecule/#dmol-container) and copy the **Blade + Livewire** snippet. Replace `resources/views/welcome.blade.php` in the fresh app with this page, pasting the snippet inside the body. Laravel already serves this view at `/`.
+
+```blade
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Aspirin</title></head>
+<body>
+    <livewire:molecule pubchem-cid="2244" style="ball-and-stick" mode="rotating" />
+</body>
+</html>
+```
+
+Run `php artisan serve` and open the URL it prints. You should see a rotating ball-and-stick model of aspirin. This Blade page uses Livewire’s automatic asset loading.
+
 ## Features
 
 - 🧪 Multiple input formats: SMILES, InChI, PDB ID, PubChem CID (3D conformers with 2D fallback), or raw SDF data
@@ -25,7 +51,7 @@ A Laravel Livewire component for 3D molecular visualization powered by [3DMol.js
 
 - PHP 8.3+ *(PHP 8.2 security support ends 2026-12-31)*
 - Laravel 12.74.0+ or 13.44.1+
-- Livewire 4.4.8+ *(for Livewire 3.x, install `georgebuilds/livewire-molecule:^2.0.2`)*
+- Livewire 4.4.8+ *(for Livewire 3.x on Laravel 10–12, install the 2.0.x line with `composer require "georgebuilds/livewire-molecule:~2.0.2"`)*
 - Alpine.js (included with Livewire)
 
 ### Platform support
@@ -35,7 +61,7 @@ A Laravel Livewire component for 3D molecular visualization powered by [3DMol.js
 | 12 | `^12.74.0` | Supported (security fixes until 2027-02-24). |
 | 13 | `^13.44.1` | Supported (until 2028-03-17). |
 
-> **v3 requires PHP 8.3+ and Laravel 12.74+ or 13.44+.** Laravel 11 and PHP 8.2 are no longer supported. Applications that still need Laravel 11 or PHP 8.2 should stay on `georgebuilds/livewire-molecule:^2.3`.
+> **v3 requires PHP 8.3+ and Laravel 12.74+ or 13.44+.** Laravel 11 and PHP 8.2 are no longer supported. Livewire 4 applications that still need Laravel 11 or PHP 8.2 should stay on `georgebuilds/livewire-molecule:^2.3`.
 
 ## Installation
 
@@ -314,7 +340,7 @@ v3 drops Laravel 11 and PHP 8.2 support. The component API, configuration keys, 
 composer require georgebuilds/livewire-molecule:^3.0
 ```
 
-Applications that cannot move off Laravel 11 or PHP 8.2 should stay on `georgebuilds/livewire-molecule:^2.3`.
+Livewire 4 applications that cannot move off Laravel 11 or PHP 8.2 should stay on `georgebuilds/livewire-molecule:^2.3`.
 
 ## Upgrade Guide (v1 → v2)
 

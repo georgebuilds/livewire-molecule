@@ -1283,7 +1283,7 @@
                 </div>
               </div>
               <p class="install-note" id="install-note">
-                auto-discovered service provider<span class="dot-sep">·</span>Livewire 3.x apps can install <code>^2.0.2</code>
+                auto-discovered service provider<span class="dot-sep">·</span>Livewire 3.x apps can install <code>~2.0.2</code>
               </p>
             </div>
 
@@ -1369,13 +1369,17 @@
                 <span class="viewer-hint" id="viewer-hint">auto-rotating on Y axis</span>
               </div>
 
-              <div class="spec-snippet-label">PHP + Livewire</div>
+              <div class="spec-snippet-label">Blade + Livewire</div>
+              <div class="spec-foot">
+                <span>Paste into a Laravel Blade view. PHP looks up the identifier and caches the structure.</span>
+                <a href="https://github.com/georgebuilds/livewire-molecule#render-aspirin-in-blade">Set up a fresh Blade app</a>
+              </div>
               <div class="spec-cmdbar">
                 <span class="prompt" aria-hidden="true">&gt;</span>
                 <div class="cmd-scroll">
                   <code class="cmd blade-tag" id="blade-snippet">&lt;livewire:molecule pubchem-cid="2244" style="ball-and-stick" mode="rotating" /&gt;</code>
                 </div>
-                <button class="copy" type="button" data-copy-target="blade-snippet" aria-label="Copy PHP + Livewire snippet">copy</button>
+                <button class="copy" type="button" data-copy-target="blade-snippet" aria-label="Copy Blade + Livewire snippet">copy</button>
               </div>
               <div class="spec-snippet-label">Vue + Inertia</div>
               <div class="spec-cmdbar">
@@ -1390,7 +1394,7 @@ import sdf from './molecules/aspirin.sdf?raw'
                 <button class="copy" type="button" data-copy-target="vue-snippet" aria-label="Copy Vue + Inertia snippet">copy</button>
               </div>
               <div class="spec-foot">
-                <span>Vue example: bundled raw SDF and client-side 3Dmol.js. Identifier lookup and server caching are PHP features.</span>
+                <span>Paste into Home.vue in the Camavel example. Its Vue component renders the bundled SDF file in your browser.</span>
                 <a href="https://github.com/georgebuilds/livewire-molecule/tree/main/examples/camavel">Run the Camavel example</a>
               </div>
 
@@ -1668,11 +1672,11 @@ import sdf from './molecules/aspirin.sdf?raw'
               <div class="panel-pad">
                 <p>
                   <strong>Livewire:</strong> requires <code>livewire/livewire: ^4.4.8</code> (Alpine.js is included with
-                  Livewire). Projects on Livewire 3.x can install <code>georgebuilds/livewire-molecule:^2.0.2</code>.
+                  Livewire). Projects on Livewire 3.x can install <code>georgebuilds/livewire-molecule:~2.0.2</code>.
                 </p>
                 <p>
                   <strong>v3 requires PHP 8.3+ and Laravel 12.74+ or 13.44+.</strong> Laravel 11 and PHP 8.2 are no
-                  longer supported. Applications that still need Laravel 11 or PHP 8.2 should stay on
+                  longer supported. Livewire 4 applications that still need Laravel 11 or PHP 8.2 should stay on
                   <code>georgebuilds/livewire-molecule:^2.3</code>.
                 </p>
               </div>
@@ -1814,7 +1818,7 @@ import sdf from './molecules/aspirin.sdf?raw'
         const COMMANDS = {
           composer: {
             cmd: 'composer require georgebuilds/livewire-molecule',
-            note: 'auto-discovered service provider<span class="dot-sep">·</span>Livewire 3.x apps can install <code>^2.0.2</code>',
+            note: 'auto-discovered service provider<span class="dot-sep">·</span>Livewire 3.x apps can install <code>~2.0.2</code>',
           },
           config: {
             cmd: 'php artisan vendor:publish --tag=molecule-config',

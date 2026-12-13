@@ -22,7 +22,7 @@ export default defineConfig({
   ],
   webServer: {
     command: `php vendor/bin/testbench serve --host=127.0.0.1 --port=${port}`,
-    url: baseURL,
+    url: baseURL + '/?inline_only=1',
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,
     stdout: 'ignore',

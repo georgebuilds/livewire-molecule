@@ -4,6 +4,21 @@ All notable changes to `georgebuilds/livewire-molecule` are documented in this f
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.0.1] - 2026-12-12
+
+### Added
+
+- Added a runnable Camavel Vue + Inertia example and a matching playground snippet for each preset.
+
+### Changed
+
+- Documented the clean Laravel Blade installation from the aspirin viewer and the separate Camavel Vue + Inertia setup.
+- Clarified the 2.0.x package constraint for Livewire 3 applications.
+
+### Fixed
+
+- Batched reactive molecule rebuilds and canceled pending rebuilds on teardown. The playground resumes its canvas renderer if a WebGL preset redraw fails.
+
 ## [3.0.0] - 2026-12-09
 
 ### Removed
