@@ -799,7 +799,7 @@
         background: radial-gradient(circle at 50% 45%, #121833 0%, #070a1b 78%, #050715 100%);
         overflow: hidden;
       }
-      #dmol-container {
+      #webgl-viewer {
         position: absolute;
         inset: 0;
         width: 100%;
@@ -1395,12 +1395,12 @@
                 </div>
               </div>
 
-              <div class="viewer-stage">
+              <div class="viewer-stage" id="dmol-container">
                 <div class="viewer-overlay">
                   <span class="viewer-title" id="mol-title">Aspirin</span>
                   <span class="viewer-formula" id="mol-formula">C9H8O4 · PubChem CID 2244</span>
                 </div>
-                <div id="dmol-container" aria-label="3D molecular viewer"></div>
+                <div id="webgl-viewer" aria-label="3D molecular viewer"></div>
                 <canvas id="fallback-canvas" aria-label="3D molecular canvas preview"></canvas>
                 <span class="viewer-hint" id="viewer-hint">auto-rotating on Y axis</span>
               </div>
@@ -2107,7 +2107,7 @@ import sdf from './molecules/aspirin.sdf?raw'
           rotTimer: null,
         };
 
-        const dmolEl = document.getElementById('dmol-container');
+        const dmolEl = document.getElementById('webgl-viewer');
         const fbCanvas = document.getElementById('fallback-canvas');
         const badgeEl = document.getElementById('renderer-badge');
         const titleEl = document.getElementById('mol-title');
