@@ -14,7 +14,7 @@ A Laravel Livewire component for 3D molecular visualization powered by [3DMol.js
 
 ## Render aspirin in Blade
 
-Choose **Blade + Livewire** when your Laravel page is a `.blade.php` view. The component looks up the PubChem ID on your server and caches the structure. Choose **Vue + Inertia** for a Vue page using the [Camavel example](https://github.com/georgebuilds/livewire-molecule/tree/main/examples/camavel). That snippet imports the example’s Vue component and bundled SDF file.
+Choose **Blade + Livewire** when your Laravel page is a `.blade.php` view. The component looks up the PubChem ID on your server and caches the structure. Choose **Vue + Inertia** for a Vue page using the [Camavel example](https://github.com/georgebuilds/livewire-molecule/tree/main/examples/camavel). That path uses Camavel v0.2.0 with its pinned toolchain and Node.js 24+. The snippet imports the example’s Vue component and bundled SDF file.
 
 For a fresh Blade app, use Composer 2 and PHP 8.3+ with [Laravel’s required PHP extensions](https://laravel.com/docs/12.x/deployment#server-requirements), including PDO SQLite for the default database and the DOM and XML extensions for the scaffold’s development dependencies. The package requires Laravel `^12.74.0` or `^13.44.1` and installs Livewire `^4.4.8` with Alpine.js. The aspirin lookup needs HTTPS from PHP to `pubchem.ncbi.nlm.nih.gov`, and the browser needs WebGL and access to `cdn.jsdelivr.net` for 3Dmol.js.
 

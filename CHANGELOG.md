@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [3.0.1] - 2026-12-12
 
+### Added
+
+- Added a runnable Camavel Vue + Inertia example and a matching playground snippet for each preset.
+
 ### Changed
 
 - Documented the clean Laravel Blade installation from the aspirin viewer and the separate Camavel Vue + Inertia setup.
