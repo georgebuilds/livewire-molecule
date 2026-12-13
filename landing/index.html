@@ -29,13 +29,22 @@
     <meta property="og:site_name" content="livewire-molecule · georgebuilds" />
     <meta property="og:locale" content="en_US" />
 
+    <meta property="og:image" content="https://georgebuilds.github.io/livewire-molecule/share-card.png" />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="A 3D aspirin model beside Livewire Molecule, a 3D viewer for Laravel Livewire. georgebuilds / livewire-molecule." />
+
     <!-- Twitter / X -->
-    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="livewire-molecule: 3D molecular visualization for Laravel Livewire" />
     <meta
       name="twitter:description"
       content="A reactive Laravel Livewire component for 3D molecular visualization powered by 3Dmol.js."
     />
+
+    <meta name="twitter:image" content="https://georgebuilds.github.io/livewire-molecule/share-card.png" />
+    <meta name="twitter:image:alt" content="A 3D aspirin model beside Livewire Molecule, a 3D viewer for Laravel Livewire. georgebuilds / livewire-molecule." />
 
     <!-- Identity links -->
     <link rel="me" href="https://georgebuilds.com" />
@@ -51,8 +60,8 @@
         "url": "https://georgebuilds.github.io/livewire-molecule/",
         "codeRepository": "https://github.com/georgebuilds/livewire-molecule",
         "programmingLanguage": ["PHP", "Blade", "JavaScript"],
-        "runtimePlatform": "Laravel 12.74-13.44, Livewire 4.4.8+, PHP 8.3-8.5",
-        "version": "3.0.0",
+        "runtimePlatform": "Laravel ^12.74.0 or ^13.44.1, Livewire ^4.4.8, PHP ^8.3",
+        "version": "3.0.1",
         "description": "A Laravel Livewire component for 3D molecular visualization powered by 3Dmol.js.",
         "license": "https://opensource.org/licenses/MIT",
         "author": {
@@ -70,7 +79,7 @@
 
     <!-- Favicons -->
     <link rel="icon" type="image/svg+xml" href="favicon.svg" />
-    <link rel="mask-icon" href="favicon.svg" color="#d4a24c" />
+    <link rel="mask-icon" href="mask-icon.svg" color="#d4a24c" />
 
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -228,23 +237,21 @@
         text-shadow: 0 0 10px rgba(212, 162, 76, 0.45);
       }
 
-      /* "gb / livewire-molecule" prefix: gb expands smoothly to georgebuilds on hover/focus */
       .gb-link {
         display: inline-flex;
         align-items: baseline;
         text-decoration: none;
         color: var(--muted);
         transition: color 0.25s ease;
-        outline: none;
       }
       .gb-link:hover,
       .gb-link:focus-visible {
         color: var(--bone);
       }
-      .gb-link:focus-visible {
-        text-decoration: underline;
-        text-decoration-color: var(--accent);
-        text-underline-offset: 4px;
+      .gb-link:focus-visible,
+      .footnote a:focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 3px;
       }
       .gb-abbr,
       .gb-full {
@@ -271,6 +278,15 @@
         max-width: 14ch;
         opacity: 1;
         transition-delay: 0.04s;
+      }
+      @media (hover: none), (pointer: coarse) {
+        .gb-abbr {
+          display: none;
+        }
+        .gb-full {
+          max-width: none;
+          opacity: 1;
+        }
       }
       .brand-sep {
         color: var(--soft);
@@ -783,7 +799,7 @@
         background: radial-gradient(circle at 50% 45%, #121833 0%, #070a1b 78%, #050715 100%);
         overflow: hidden;
       }
-      #dmol-container {
+      #webgl-viewer {
         position: absolute;
         inset: 0;
         width: 100%;
@@ -1079,8 +1095,23 @@
         font-size: 11px;
         color: var(--soft);
         letter-spacing: 0.03em;
-        padding-top: 16px;
+        padding: 18px clamp(12px, 2vw, 24px);
         border-top: 1px solid var(--frame);
+        --star: rgba(239, 231, 215, 0.3);
+        background:
+          radial-gradient(circle at 4% 22%, var(--star) 1px, transparent 1.5px),
+          radial-gradient(circle at 23% 76%, var(--star) 1px, transparent 1.5px),
+          radial-gradient(circle at 42% 16%, var(--star) 1px, transparent 1.5px),
+          radial-gradient(circle at 59% 87%, var(--star) 1px, transparent 1.5px),
+          radial-gradient(circle at 77% 23%, var(--star) 1px, transparent 1.5px),
+          radial-gradient(circle at 96% 69%, var(--star) 1px, transparent 1.5px)
+          var(--sky-1);
+      }
+      .publisher-credit {
+        flex-basis: 100%;
+        font-size: 14px;
+        font-weight: 700;
+        color: var(--bone);
       }
       .footnote code {
         font-family: inherit;
@@ -1103,7 +1134,6 @@
       .footnote a:hover,
       .footnote a:focus-visible {
         color: var(--bone);
-        outline: none;
       }
 
       .sr-only {
@@ -1140,7 +1170,7 @@
           gap: 20px;
         }
         .brand {
-          font-size: 17px;
+          font-size: clamp(15px, 4.4vw, 17px);
           gap: 7px;
         }
         .brand-tag {
@@ -1176,11 +1206,17 @@
       }
 
       @media (prefers-reduced-motion: reduce) {
+        html,
+        body {
+          scroll-behavior: auto;
+        }
         .shoot {
           animation: none !important;
         }
+        .gb-link,
         .gb-abbr,
         .gb-full,
+        .footnote a,
         .link,
         .copy,
         .spec-tab,
@@ -1199,11 +1235,11 @@
       <header class="top">
         <div class="brand">
           <a class="gb-link" href="https://georgebuilds.com" aria-label="georgebuilds home">
-            <span class="gb-abbr">gb</span><span class="gb-full">georgebuilds</span>
+            <span class="gb-abbr" aria-hidden="true">gb</span><span class="gb-full" aria-hidden="true">georgebuilds</span>
           </a>
           <span class="brand-sep" aria-hidden="true">/</span>
           <span>livewire-molecule<span class="glyph">.</span></span>
-          <span class="brand-tag">v3.0.0 · livewire 4 · mit</span>
+          <span class="brand-tag">v3.0.1 · livewire 4 · mit</span>
         </div>
 
         <nav class="links" aria-label="primary">
@@ -1359,12 +1395,12 @@
                 </div>
               </div>
 
-              <div class="viewer-stage">
+              <div class="viewer-stage" id="dmol-container">
                 <div class="viewer-overlay">
                   <span class="viewer-title" id="mol-title">Aspirin</span>
                   <span class="viewer-formula" id="mol-formula">C9H8O4 · PubChem CID 2244</span>
                 </div>
-                <div id="dmol-container" aria-label="3D molecular viewer"></div>
+                <div id="webgl-viewer" aria-label="3D molecular viewer"></div>
                 <canvas id="fallback-canvas" aria-label="3D molecular canvas preview"></canvas>
                 <span class="viewer-hint" id="viewer-hint">auto-rotating on Y axis</span>
               </div>
@@ -1722,8 +1758,7 @@ import sdf from './molecules/aspirin.sdf?raw'
         <span><a href="llms.txt">llms.txt</a></span>
         <span class="sep" aria-hidden="true">·</span>
         <span><a href="https://github.com/georgebuilds/livewire-molecule/blob/main/LICENSE" target="_blank" rel="noopener">mit license</a></span>
-        <span class="sep" aria-hidden="true">·</span>
-        <span><a href="https://georgebuilds.com">georgebuilds</a></span>
+        <span class="publisher-credit"><a href="https://georgebuilds.com">georgebuilds</a> / livewire-molecule.</span>
       </footer>
     </div>
 
@@ -2072,7 +2107,7 @@ import sdf from './molecules/aspirin.sdf?raw'
           rotTimer: null,
         };
 
-        const dmolEl = document.getElementById('dmol-container');
+        const dmolEl = document.getElementById('webgl-viewer');
         const fbCanvas = document.getElementById('fallback-canvas');
         const badgeEl = document.getElementById('renderer-badge');
         const titleEl = document.getElementById('mol-title');

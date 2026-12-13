@@ -7,7 +7,11 @@ test('copies the selected Vue and Livewire examples', async ({ context, page }) 
     contentType: 'text/html',
   }));
   await page.route('**/3dmol@*/build/3Dmol-min.js', (route) => route.abort());
-  await page.goto('/snippet-playground');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/snippet-playground#dmol-container');
+  const viewer = page.locator('#dmol-container');
+  await expect(viewer.locator('#fallback-canvas')).toBeVisible();
+  await expect.poll(async () => Math.abs((await viewer.boundingBox())!.y)).toBeLessThan(2);
 
   await page.locator('[data-preset="caffeine"]').click();
   await page.locator('[data-style="sphere"]').click();
