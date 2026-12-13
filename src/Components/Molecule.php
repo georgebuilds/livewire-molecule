@@ -1,6 +1,5 @@
 <?php
 
-// Temporary mixed-change CI fixture.
 namespace GeorgeBuilds\Molecule\Components;
 
 use Closure;
@@ -31,7 +30,7 @@ class Molecule extends Component
     #[Reactive]
     public ?string $pubchemCid = null;
 
-    // Display options
+    // Viewer display options
     #[Reactive]
     public ?string $mode = 'interactive';
 
