@@ -3,10 +3,10 @@ name: CI
 on:
   push:
     branches:
-      - main
+      - ci/pilot-fixture-base
   pull_request:
     branches:
-      - main
+      - ci/pilot-fixture-base
   workflow_dispatch:
 
 permissions:
