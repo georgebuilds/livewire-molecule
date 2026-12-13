@@ -13,7 +13,7 @@ test('workbench renders a 3Dmol canvas without console errors', async ({ page })
     consoleErrors.push(error.message);
   });
 
-  await page.goto('/');
+  await page.goto('/?inline_only=1');
 
   const viewer = page.locator('.molecule-viewer-container').first();
   await expect(viewer).toBeVisible();
@@ -52,7 +52,7 @@ test('batches molecule updates and cancels a pending rebuild on teardown', async
       };
     `,
   }));
-  await page.goto('/');
+  await page.goto('/?inline_only=1');
 
   const component = page.locator('.molecule-viewer-container').first();
   const viewer = component.locator('[x-ref="viewer"]');

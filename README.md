@@ -10,6 +10,8 @@ A Laravel Livewire component for 3D molecular visualization powered by [3DMol.js
 
 [Rotate aspirin in your browser and copy the Livewire component.](https://georgebuilds.github.io/livewire-molecule/#dmol-container)
 
+<img src="./.github/molecules.png" alt="Molecule visualization" />
+
 ## Render aspirin in Blade
 
 Choose **Blade + Livewire** when your Laravel page is a `.blade.php` view. The component looks up the PubChem ID on your server and caches the structure. Choose **Vue + Inertia** for a Vue page using the [Camavel example](https://github.com/georgebuilds/livewire-molecule/tree/main/examples/camavel). That snippet imports the example’s Vue component and bundled SDF file.
@@ -35,8 +37,6 @@ Open the [aspirin viewer](https://georgebuilds.github.io/livewire-molecule/#dmol
 ```
 
 Run `php artisan serve` and open the URL it prints. You should see a rotating ball-and-stick model of aspirin. This Blade page uses Livewire’s automatic asset loading.
-
-<img src="./.github/molecules.png" alt="Molecule visualization" />
 
 ## Features
 
