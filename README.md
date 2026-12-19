@@ -97,6 +97,18 @@ php artisan vendor:publish --tag=molecule-views
 <livewire:molecule :sdf="$sdfContent" />
 ```
 
+### What are you building with Livewire Molecule?
+
+I’d love to see what you’ve made with Livewire Molecule. [Send me an email](mailto:george@georgebuilds.com) with a link to your project, or tell me in a sentence what the viewer helped you do in your Laravel app. If I’d like to feature your story, I’ll check the wording and credit with you first.
+
+— George Fernandez, George Builds
+
+If you’d like to credit Livewire Molecule in your project, you can copy this Markdown and fill in the job it does.
+
+```markdown
+We use [Livewire Molecule](https://github.com/georgebuilds/livewire-molecule) to [describe the specific visualization task it handles in your app].
+```
+
 ### Display Modes
 
 ```blade
