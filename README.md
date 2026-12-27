@@ -56,10 +56,12 @@ Run `php artisan serve` and open the URL it prints. You should see a rotating ba
 
 ### Platform support
 
-| Laravel | Constraint | Status |
-|---------|------------|--------|
-| 12 | `^12.74.0` | Supported (security fixes until 2027-02-24). |
-| 13 | `^13.44.1` | Supported (until 2028-03-17). |
+| Laravel | Constraint | PHP tested in CI | Status |
+|---------|------------|------------------|--------|
+| 12 | `^12.74.0` | 8.3–8.6 | Supported (security fixes until 2027-02-24). |
+| 13 | `^13.44.1` | 8.3–8.6 | Supported (until 2028-03-17). |
+
+On PHP 8.6, warnings from Laravel 12's built-in session handlers can cause request failures. The Laravel 12 CI jobs use a compatible handler in the [test setup](CONTRIBUTING.md#running-tests-static-analysis-and-linting).
 
 > **v3 requires PHP 8.3+ and Laravel 12.74+ or 13.44+.** Laravel 11 and PHP 8.2 are no longer supported. Livewire 4 applications that still need Laravel 11 or PHP 8.2 should stay on `georgebuilds/livewire-molecule:^2.3`.
 

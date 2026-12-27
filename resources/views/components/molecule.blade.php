@@ -26,7 +26,7 @@
     :style="{ width: config.width, height: config.height }"
 >
     @if($error)
-        <div class="molecule-error" style="
+        <div wire:key="molecule-server-error-{{ $this->getId() }}" class="molecule-error" style="
             display: flex;
             align-items: center;
             justify-content: center;
@@ -47,6 +47,7 @@
         </div>
     @else
         <div
+            wire:key="molecule-canvas-{{ $this->getId() }}"
             x-ref="viewer"
             x-show="!loading && !clientError"
             wire:ignore
@@ -215,15 +216,17 @@
             this.clearLoadTimer();
             this.stopRotation();
 
-            if (this.viewer) {
-                try {
-                    if (typeof this.viewer.clear === 'function') {
-                        this.viewer.clear();
-                    }
-                } catch (_) {
-                    // Ignore cleanup errors during teardown
+            const viewer = Alpine.raw(this.viewer);
+            this.viewer = null;
+
+            try {
+                if (typeof viewer?.destroy === 'function') {
+                    viewer.destroy();
+                    return;
                 }
-                this.viewer = null;
+                viewer?.clear?.();
+            } catch (_) {
+                // Fall back to removing the canvas if viewer cleanup fails.
             }
 
             const element = this.$refs.viewer;
