@@ -1,6 +1,43 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator } from '@playwright/test';
 
-test('workbench renders a 3Dmol canvas without console errors', async ({ page }) => {
+function getViewer(element: Element) {
+  const { Alpine } = window as unknown as {
+    Alpine: {
+      $data(element: Element): {
+        viewer: {
+          getModel(): { selectedAtoms(selection: object): { elem: string }[] } | null;
+          isDestroyed(): boolean;
+          renderer: { getContext(): WebGLRenderingContext | WebGL2RenderingContext };
+        } | null;
+      };
+    };
+  };
+
+  return Alpine.$data(element).viewer;
+}
+
+async function expectRenderedMolecule(component: Locator, elements: string[]) {
+  const canvas = component.locator('[x-ref="viewer"] canvas');
+  await expect(canvas).toBeVisible();
+  await expect.poll(async () => {
+    const viewer = await component.evaluateHandle(getViewer);
+    try {
+      return await viewer.evaluate((instance) => {
+        // 3Dmol uses an offscreen WebGL context and blits to the visible canvas in Chromium.
+        const gl = instance?.renderer?.getContext();
+        return {
+          elements: instance?.getModel()?.selectedAtoms({}).map((atom) => atom.elem).sort(),
+          webgl: !!gl && !gl.isContextLost() && gl.drawingBufferWidth > 0 && gl.drawingBufferHeight > 0,
+        };
+      });
+    } finally {
+      await viewer.dispose();
+    }
+  }).toEqual({ elements, webgl: true });
+  return component.evaluateHandle(getViewer);
+}
+
+test('renders real WebGL models across Livewire updates and recovers from a missing source', async ({ page }) => {
   const consoleErrors: string[] = [];
 
   page.on('console', (message) => {
@@ -13,21 +50,38 @@ test('workbench renders a 3Dmol canvas without console errors', async ({ page })
     consoleErrors.push(error.message);
   });
 
-  await page.goto('/?inline_only=1');
+  await page.route('https://cdn.jsdelivr.net/npm/3dmol@3.0.0/build/3Dmol-min.js', (route) => route.fulfill({
+    contentType: 'application/javascript',
+    path: 'node_modules/3dmol/build/3Dmol-min.js',
+  }));
+  expect((await page.goto('/rerenders'))?.status()).toBe(200);
 
-  const viewer = page.locator('.molecule-viewer-container').first();
-  await expect(viewer).toBeVisible();
+  const component = page.locator('.molecule-viewer-container');
+  const source = page.getByLabel('Molecule', { exact: true });
+  const originalId = await component.getAttribute('wire:id');
+  expect(originalId).toBeTruthy();
+  const ethanol = await expectRenderedMolecule(component, ['C', 'C', 'O']);
 
-  const canvas = viewer.locator('canvas').first();
-  await expect(canvas).toBeVisible({ timeout: 30_000 });
+  const [update] = await Promise.all([
+    page.waitForResponse((response) => response.request().method() === 'POST'
+      && new URL(response.url()).pathname.endsWith('/update')),
+    source.selectOption('carbon-dioxide'),
+  ]);
+  expect(update.ok()).toBe(true);
+  const carbonDioxide = await expectRenderedMolecule(component, ['C', 'O', 'O']);
+  await expect.poll(() => ethanol.evaluate((viewer) => viewer?.isDestroyed())).toBe(true);
+  await ethanol.dispose();
 
-  await expect
-    .poll(async () => canvas.evaluate((element) => {
-      const canvasElement = element as HTMLCanvasElement;
+  await source.selectOption('missing');
+  await expect(component.getByText('No molecule identifier provided.', { exact: false })).toBeVisible();
+  await expect(component.locator('canvas')).toHaveCount(0);
+  await expect.poll(() => carbonDioxide.evaluate((viewer) => viewer?.isDestroyed())).toBe(true);
+  await carbonDioxide.dispose();
 
-      return canvasElement.width > 0 && canvasElement.height > 0;
-    }))
-    .toBe(true);
+  await source.selectOption('ethanol');
+  await expect(component.locator('.molecule-error')).toBeHidden();
+  await (await expectRenderedMolecule(component, ['C', 'C', 'O'])).dispose();
+  expect(await component.getAttribute('wire:id')).toBe(originalId);
 
   expect(consoleErrors).toEqual([]);
 });

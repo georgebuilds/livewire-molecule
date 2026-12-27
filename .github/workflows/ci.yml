@@ -12,6 +12,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   docs:
     name: Validate documentation
@@ -53,7 +57,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        php: ["8.3", "8.4", "8.5"]
+        php: ["8.3", "8.4", "8.5", "8.6"]
         laravel: ["12", "13"]
         include:
           - laravel: "12"
@@ -75,7 +79,8 @@ jobs:
         uses: shivammathur/setup-php@v2
         with:
           php-version: "${{ matrix.php }}"
-          tools: composer
+          tools: composer:v2
+          extensions: pdo_sqlite
           coverage: ${{ matrix.php == '8.4' && matrix.laravel == '12' && 'pcov' || 'none' }}
 
       - name: Validate composer.json
@@ -135,7 +140,7 @@ jobs:
         uses: shivammathur/setup-php@v2
         with:
           php-version: "8.4"
-          tools: composer
+          tools: composer:v2
 
       - name: Install dependencies
         run: composer install --no-interaction --prefer-dist --no-progress
@@ -157,7 +162,7 @@ jobs:
         uses: shivammathur/setup-php@v2
         with:
           php-version: "8.4"
-          tools: composer
+          tools: composer:v2
 
       # Pin the floor set explicitly: --prefer-lowest alone can be pulled to a
       # newer Laravel by dev-tool PHP requirements, which would stop exercising
@@ -176,8 +181,23 @@ jobs:
   browser:
     needs: docs
     if: ${{ !cancelled() && needs.docs.outputs.readme_only != 'true' }}
-    name: "Playwright browser smoke"
+    name: ${{ matrix.name }}
     runs-on: ubuntu-latest
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: "Playwright browser smoke"
+            php: "8.4"
+          - name: "Playwright browser smoke (PHP 8.6 / Laravel 12)"
+            php: "8.6"
+            illuminate: "^12.74.0"
+            testbench: "^10.0"
+          - name: "Playwright browser smoke (PHP 8.6 / Laravel 13)"
+            php: "8.6"
+            illuminate: "^13.44.1"
+            testbench: "^11.0"
 
     steps:
       - name: Checkout code
@@ -186,8 +206,15 @@ jobs:
       - name: Set up PHP
         uses: shivammathur/setup-php@v2
         with:
-          php-version: "8.4"
-          tools: composer
+          php-version: "${{ matrix.php }}"
+          tools: composer:v2
+          extensions: pdo_sqlite
+
+      - name: Require specific Laravel and Testbench versions
+        if: matrix.illuminate != ''
+        run: |
+          composer require "illuminate/support:${{ matrix.illuminate }}" --no-interaction --no-update
+          composer require --dev "orchestra/testbench:${{ matrix.testbench }}" --no-interaction --no-update
 
       - name: Install PHP dependencies
         run: composer install --no-interaction --prefer-dist --no-progress
@@ -195,7 +222,7 @@ jobs:
       - name: Set up Node
         uses: actions/setup-node@v7
         with:
-          node-version: "22"
+          node-version: "24"
 
       - name: Install browser test dependencies
         run: npm install --no-audit --no-fund

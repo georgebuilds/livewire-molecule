@@ -7,7 +7,7 @@ Thanks for helping improve Livewire Molecule. This project is a Laravel Livewire
 - PHP 8.3+
 - Composer
 - Laravel 12.74.0+ or 13.44.1+ (with Livewire 4.4.8+)
-- Node.js 22+ and Playwright for the browser smoke test
+- Node.js 24+ and Playwright for the browser smoke test
 
 Install dependencies (or bootstrap a fresh git worktree):
 
@@ -38,7 +38,9 @@ composer test
 composer lint
 ```
 
-The Playwright smoke test loads the Orchestra Workbench, waits for the 3Dmol.js canvas, and fails on browser console errors:
+The Playwright suite runs Chromium against Orchestra Workbench. It uses the pinned 3Dmol.js browser bundle from npm to check rendered atoms, WebGL, and Livewire updates through a missing-source error and recovery. CI runs the suite on both Laravel majors under PHP 8.6 as well as the PHP 8.4 smoke job.
+
+On PHP 8.6 with Laravel 12, Pest and Workbench use Symfony's SQLite-backed session handler. Laravel 12's built-in session handlers trigger PHP 8.6 warnings for missing `create_sid()` and `validateId()` methods. The fixture uses PDO SQLite and stays local to package development. Playwright logs PHP diagnostics on the server to keep them out of Livewire responses.
 
 ```bash
 npm install

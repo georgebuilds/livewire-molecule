@@ -3,6 +3,7 @@
 namespace GeorgeBuilds\Molecule\Tests;
 
 use GeorgeBuilds\Molecule\MoleculeServiceProvider;
+use GeorgeBuilds\Molecule\Tests\Support\Php86Session;
 use Illuminate\Support\Str;
 use Livewire\LivewireServiceProvider;
 use Orchestra\Testbench\TestCase as Orchestra;
@@ -26,5 +27,6 @@ class TestCase extends Orchestra
         $app['config']->set('cache.default', 'array');
         $app['config']->set('livewire-molecule.timeout', 10);
         $app['config']->set('livewire-molecule.default_background', '#ffffff');
+        Php86Session::configure($app, ':memory:');
     }
 }
