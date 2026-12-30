@@ -33,6 +33,16 @@ function sdfStructure(string $name = 'Ethanol'): string
         SDF;
 }
 
+class CustomPdbMolecule extends Molecule
+{
+    public function hydrate(): void {}
+
+    protected function fetchFromPdb(string $pdbId): string
+    {
+        return pdbStructure($pdbId);
+    }
+}
+
 it('renders without errors', function () {
     Livewire::test(Molecule::class)
         ->assertStatus(200);
@@ -665,18 +675,8 @@ it('keeps lookup behind the server-approved source when component methods run', 
 });
 
 it('keeps protected fetch overrides and subclass hydrate hooks working', function () {
-    $componentClass = new class extends Molecule
-    {
-        public function hydrate(): void {}
-
-        protected function fetchFromPdb(string $pdbId): string
-        {
-            return pdbStructure($pdbId);
-        }
-    };
-
     Http::fake();
-    $component = Livewire::test($componentClass::class, ['pdb' => '1CRN'])
+    $component = Livewire::test(CustomPdbMolecule::class, ['pdb' => '1CRN'])
         ->assertSet('moleculeData', pdbStructure('1CRN'));
 
     SupportReactiveProps::$pendingChildParams[$component->id()] = ['pdb' => '4HHB'];
