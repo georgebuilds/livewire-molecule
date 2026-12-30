@@ -62,11 +62,13 @@ Input resolution priority when multiple identifiers are provided: `sdf` > `pdb` 
 ## Configuration (`config/livewire-molecule.php`)
 
 - `default_background`: Default viewer background color (`'#ffffff'`).
-- `timeout`: External HTTP request timeout in seconds (`10`).
-- `script_url`: Browser URL for 3Dmol.js (`'https://cdn.jsdelivr.net/npm/3dmol@3.0.0/build/3Dmol-min.js'`, version-pinned). Set to `null` when bundling 3Dmol.js locally (Vite/offline/strict CSP).
+- `timeout`: External HTTP request timeout in seconds (`10`). The connection timeout is at most 3 seconds.
+- `script_url`: Browser URL for 3Dmol.js (`'https://cdn.jsdelivr.net/npm/3dmol@3.0.0/build/3Dmol-min.js'`, version-pinned). Set to `null` when bundling 3Dmol.js locally (for example with Vite).
 - `script_integrity`: Optional Subresource Integrity hash (`null` by default), rendered with `crossorigin="anonymous"` when set. The hash `sha384-im1q6KeE/I9CzisqKyDaaKEOraUbZkj2RCRtmq8lpMuZJTjPhLB1xXd8ZzMhxX3R` matches the default 3Dmol.js 3.0.0 asset.
 - `viewer_options`, `model_options`, `style_options`: Default option arrays passed to 3Dmol.js.
 - `cache.enabled` (`true`), `cache.ttl` (`86400`), `cache.prefix` (`'molecule_'`): Caching for external API responses.
+
+The packaged Blade viewer requires Livewire's default Alpine build. Livewire CSP-safe mode cannot evaluate its inline Alpine code. The `lazy` option delays the first lookup until the viewer enters the viewport. Resolved data still travels in Livewire snapshots, and inline SDF can appear twice. Livewire 4.4.8 and 4.4.14 default to a 1 MiB request limit (`livewire.payload.max_size`).
 
 ## External Hosts
 
