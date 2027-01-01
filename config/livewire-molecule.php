@@ -7,14 +7,15 @@ return [
     'default_background' => '#ffffff',
 
     /**
-     * HTTP timeout for external API requests (seconds).
+     * Total timeout per external HTTP request (seconds).
+     * Connections have a separate timeout of at most 3 seconds.
      */
     'timeout' => 10,
 
     /**
      * URL for the 3Dmol.js browser script.
      * Pinned to a versioned asset so a new 3Dmol.js major is never served silently.
-     * Set to null if you bundle 3Dmol.js yourself (e.g. via Vite) for offline or strict CSP setups.
+     * Set to null if you bundle 3Dmol.js yourself (e.g. via Vite).
      */
     'script_url' => 'https://cdn.jsdelivr.net/npm/3dmol@3.0.0/build/3Dmol-min.js',
 
@@ -68,7 +69,7 @@ return [
         'enabled' => true,
 
         /**
-         * Cache TTL in seconds.
+         * Cache TTL for successful lookups in seconds. Qualifying failures expire after 30 seconds.
          */
         'ttl' => 60 * 60 * 24,
 

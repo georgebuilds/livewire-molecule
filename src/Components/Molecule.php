@@ -5,12 +5,15 @@ namespace GeorgeBuilds\Molecule\Components;
 use Closure;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\PendingRequest;
+use Illuminate\Http\Client\RequestException;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\Reactive;
 use Livewire\Component;
+use UnexpectedValueException;
 
 class Molecule extends Component
 {
@@ -70,20 +73,68 @@ class Molecule extends Component
     #[Locked]
     public ?string $resolvedSource = null;
 
+    private const int MAX_STRUCTURE_BYTES = 16 * 1024 * 1024;
+
+    private bool $resolvingTrustedSource = false;
+
+    private bool $resolvedDuringRequest = false;
+
     public function mount(): void
     {
         $this->applyDefaultOptions();
-        $this->resolveMoleculeData();
+        $this->resolveTrustedSource($this->getSourceFingerprint());
+    }
+
+    public function hydrateResolvedSource(): void
+    {
+        // Livewire has hydrated parent-supplied props, and has yet to apply browser updates.
+        $source = $this->getSourceFingerprint();
+
+        if ($source !== $this->resolvedSource) {
+            $this->resolveTrustedSource($source);
+        }
+    }
+
+    public function dehydrateSdf(): void
+    {
+        // Keep invalid bytes out of the JSON snapshot after Livewire checks reactive props.
+        if ($this->sdf !== null && ! mb_check_encoding($this->sdf, 'UTF-8')) {
+            $this->sdf = "\0";
+            $this->resolvedSource = $this->getSourceFingerprint();
+        }
+    }
+
+    private function resolveTrustedSource(string $source): void
+    {
+        $this->resolvedSource = $source;
+        $this->resolvingTrustedSource = true;
+
+        try {
+            $this->resolveMoleculeData();
+        } finally {
+            $this->resolvingTrustedSource = false;
+        }
     }
 
     public function resolveMoleculeData(): void
     {
-        $this->error = null;
-        $this->moleculeData = null;
-        $this->resolvedSource = $this->getSourceFingerprint();
-
         try {
+            if (! $this->resolvingTrustedSource
+                && ($this->getSourceFingerprint() !== $this->resolvedSource || ! $this->allowRefresh())) {
+                return;
+            }
+
+            $this->resolvedDuringRequest = true;
+            $this->error = null;
+            $this->moleculeData = null;
+
             if ($this->sdf !== null && $this->sdf !== '') {
+                if (! $this->isText($this->sdf)) {
+                    $this->error = 'The supplied SDF must be valid UTF-8 text.';
+
+                    return;
+                }
+
                 $this->moleculeData = $this->sdf;
                 $this->moleculeFormat = 'sdf';
             } elseif ($this->pdb !== null && $this->pdb !== '') {
@@ -104,119 +155,96 @@ class Molecule extends Component
                 $this->moleculeFormat = 'sdf';
             } else {
                 $this->error = 'No molecule identifier provided. Use smiles, inchi, pdb, sdf, or pubchem-cid.';
+
+                return;
             }
         } catch (\Exception $e) {
-            $this->error = $e->getMessage();
+            report($e);
+            $this->moleculeData = null;
+        }
+
+        if ($this->moleculeData === null) {
+            $this->error = 'Unable to load the molecule structure.';
         }
     }
 
     protected function fetchFromPdb(string $pdbId): string
     {
-        try {
-            $encoded = rawurlencode($pdbId);
-            /** @var Response $response */
-            $response = Http::timeout($this->getTimeout())
-                ->get("https://files.rcsb.org/download/{$encoded}.pdb");
+        $encoded = rawurlencode($pdbId);
 
-            if ($response->failed()) {
-                throw new \Exception("Failed to fetch PDB structure: {$pdbId} (HTTP {$response->status()})");
-            }
-
-            $body = $response->body();
-
-            if (empty($body)) {
-                throw new \Exception("PDB API returned empty data for: {$pdbId}");
-            }
-
-            return $body;
-        } catch (ConnectionException $e) {
-            throw new \Exception('Cannot connect to PDB API. Your server may block outbound HTTP requests. Error: '.$e->getMessage());
-        }
+        return $this->structureBody($this->http()->get("https://files.rcsb.org/download/{$encoded}.pdb"));
     }
 
     protected function fetchFromPubChem(string $cid): string
     {
-        try {
-            $encoded = rawurlencode($cid);
-            $url = "https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/cid/{$encoded}/SDF";
+        $encoded = rawurlencode($cid);
+        $url = "https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/cid/{$encoded}/SDF";
+        $response = $this->http()->get($url, ['record_type' => '3d']);
 
-            /** @var Response $response */
-            $response = Http::timeout($this->getTimeout())
-                ->get($url, ['record_type' => '3d']);
-
-            if ($response->status() === 404) {
-                /** @var Response $response */
-                $response = Http::timeout($this->getTimeout())
-                    ->get($url);
-            }
-
-            if ($response->failed()) {
-                throw new \Exception("Failed to fetch PubChem compound: {$cid} (HTTP {$response->status()})");
-            }
-
-            $body = $response->body();
-
-            if (empty($body)) {
-                throw new \Exception("PubChem API returned empty data for CID: {$cid}");
-            }
-
-            return $body;
-        } catch (ConnectionException $e) {
-            throw new \Exception('Cannot connect to PubChem API. Your server may block outbound HTTP requests. Error: '.$e->getMessage());
+        if ($response->status() === 404) {
+            $response = $this->http()->get($url);
         }
+
+        return $this->structureBody($response);
     }
 
     protected function convertSmilesToSdf(string $smiles): string
     {
-        try {
-            $encoded = rawurlencode($smiles);
-            /** @var Response $response */
-            $response = Http::timeout($this->getTimeout())
-                ->get("https://cactus.nci.nih.gov/chemical/structure/{$encoded}/sdf");
+        $encoded = $this->encodeCactusIdentifier($smiles);
 
-            if ($response->failed()) {
-                throw new \Exception("Failed to convert SMILES to 3D structure (HTTP {$response->status()}). The SMILES string may be invalid.");
-            }
-
-            $body = $response->body();
-
-            if (empty($body)) {
-                throw new \Exception("NCI CACTUS API returned empty data for SMILES: {$smiles}");
-            }
-
-            return $body;
-        } catch (ConnectionException $e) {
-            throw new \Exception('Cannot connect to NCI CACTUS API. Your server may block outbound HTTP requests. Error: '.$e->getMessage());
-        }
+        return $this->structureBody($this->http()->get("https://cactus.nci.nih.gov/chemical/structure/{$encoded}/sdf"));
     }
 
     protected function convertInchiToSdf(string $inchi): string
     {
-        try {
-            $encoded = rawurlencode($inchi);
-            /** @var Response $response */
-            $response = Http::timeout($this->getTimeout())
-                ->get("https://cactus.nci.nih.gov/chemical/structure/{$encoded}/sdf");
+        $encoded = $this->encodeCactusIdentifier($inchi);
 
-            if ($response->failed()) {
-                throw new \Exception("Failed to convert InChI to 3D structure (HTTP {$response->status()}). The InChI string may be invalid.");
-            }
+        return $this->structureBody($this->http()->get("https://cactus.nci.nih.gov/chemical/structure/{$encoded}/sdf"));
+    }
 
-            $body = $response->body();
+    private function http(): PendingRequest
+    {
+        $timeout = $this->getTimeout();
 
-            if (empty($body)) {
-                throw new \Exception("NCI CACTUS API returned empty data for InChI: {$inchi}");
-            }
+        return Http::timeout($timeout)->connectTimeout($timeout > 0 ? min(3, $timeout) : 3);
+    }
 
-            return $body;
-        } catch (ConnectionException $e) {
-            throw new \Exception('Cannot connect to NCI CACTUS API. Your server may block outbound HTTP requests. Error: '.$e->getMessage());
+    private function structureBody(Response $response): string
+    {
+        $response->throw();
+
+        if (! $response->successful()) {
+            throw new UnexpectedValueException('Unexpected molecule lookup response status '.$response->status().'.');
         }
+
+        return $response->body();
+    }
+
+    private function encodeCactusIdentifier(string $identifier): string
+    {
+        // CACTUS requires literal slashes in chemical notation. Keep other URI delimiters encoded.
+        if (preg_match('~(?:^|/)\.{0,2}(?:/|$)~', $identifier) === 1) {
+            throw new \InvalidArgumentException('Invalid path segment in the CACTUS identifier.');
+        }
+
+        return str_replace('%2F', '/', rawurlencode($identifier));
     }
 
     public function refresh(): void
     {
-        $this->resolveMoleculeData();
+        if ($this->getSourceFingerprint() === $this->resolvedSource) {
+            $this->resolveMoleculeData();
+        }
+    }
+
+    private function allowRefresh(): bool
+    {
+        /** @var string $prefix */
+        $prefix = config('livewire-molecule.cache.prefix', 'molecule_');
+        /** @var string $componentId */
+        $componentId = $this->getId();
+
+        return ! $this->resolvedDuringRequest && Cache::add($prefix.'refresh:'.$componentId, true, 2);
     }
 
     /**
@@ -242,13 +270,10 @@ class Molecule extends Component
 
     private function getSourceFingerprint(): string
     {
-        return sha1(json_encode([
-            $this->sdf,
-            $this->pdb,
-            $this->pubchemCid,
-            $this->smiles,
-            $this->inchi,
-        ], JSON_THROW_ON_ERROR));
+        $sources = [$this->sdf, $this->pdb, $this->pubchemCid, $this->smiles, $this->inchi];
+        $json = json_encode($sources);
+
+        return sha1($json === false ? serialize($sources) : $json);
     }
 
     /**
@@ -269,24 +294,91 @@ class Molecule extends Component
     /**
      * @param  Closure(): string  $fetcher
      */
-    private function getCachedOrFetch(string $type, string $value, Closure $fetcher): string
+    private function getCachedOrFetch(string $type, string $value, Closure $fetcher): ?string
     {
-        if (! $this->isCacheEnabled()) {
-            return $fetcher();
+        $cacheKey = $this->isCacheEnabled() ? $this->getCacheKey($type, $value) : null;
+
+        if ($cacheKey !== null) {
+            $cached = Cache::get($cacheKey);
+
+            if (is_string($cached) && $this->isStructure($cached, $type)) {
+                return $cached;
+            }
+
+            if (Cache::has($cacheKey.':failure')) {
+                return null;
+            }
         }
 
-        $cacheKey = $this->getCacheKey($type, $value);
-        /** @var string|null $cached */
-        $cached = Cache::get($cacheKey);
+        try {
+            $fresh = $fetcher();
 
-        if ($cached !== null) {
-            return $cached;
+            if (! $this->isStructure($fresh, $type)) {
+                throw new UnexpectedValueException("The {$type} lookup did not return a valid structure.");
+            }
+        } catch (ConnectionException|RequestException|UnexpectedValueException $e) {
+            report($e);
+
+            if ($cacheKey !== null && $this->shouldCacheFailure($e)) {
+                Cache::put($cacheKey.':failure', true, 30);
+            }
+
+            return null;
         }
 
-        $fresh = $fetcher();
-        Cache::put($cacheKey, $fresh, $this->getCacheTtl());
+        if ($cacheKey !== null) {
+            Cache::put($cacheKey, $fresh, $this->getCacheTtl());
+        }
 
         return $fresh;
+    }
+
+    private function shouldCacheFailure(ConnectionException|RequestException|UnexpectedValueException $exception): bool
+    {
+        if (! $exception instanceof RequestException) {
+            return true;
+        }
+
+        return $exception->response->serverError()
+            || in_array($exception->response->status(), [400, 404, 408, 422, 429], true);
+    }
+
+    private function isText(string $data): bool
+    {
+        return mb_check_encoding($data, 'UTF-8') && ! str_contains($data, "\0");
+    }
+
+    private function isStructure(string $data, string $type): bool
+    {
+        if (strlen($data) > self::MAX_STRUCTURE_BYTES || ! $this->isText($data)) {
+            return false;
+        }
+
+        if ($type === 'pdb') {
+            return preg_match('/^(?:ATOM  |HETATM).{24}(?: *-?\d{1,4}\.\d{3}){3}/m', $data) === 1;
+        }
+
+        $lines = explode("\n", $data, 6);
+        $counts = rtrim($lines[3] ?? '', " \t\r");
+
+        if (preg_match('/^M  END[ \t]*\r?$/m', $data) !== 1) {
+            return false;
+        }
+
+        if (str_ends_with($counts, 'V3000')) {
+            return preg_match('/^M  V30 COUNTS +[1-9]\d* /m', $data) === 1
+                && preg_match('/^M  V30 BEGIN ATOM[ \t]*\r?\nM  V30 +\d+ +\S+ +/m', $data) === 1
+                && preg_match('/^M  V30 END CTAB[ \t]*\r?$/m', $data) === 1;
+        }
+
+        $atom = $lines[4] ?? '';
+
+        return str_ends_with($counts, 'V2000')
+            && preg_match('/^ *[1-9]\d*$/D', substr($counts, 0, 3)) === 1
+            && is_numeric(trim(substr($atom, 0, 10)))
+            && is_numeric(trim(substr($atom, 10, 10)))
+            && is_numeric(trim(substr($atom, 20, 10)))
+            && preg_match('/^[A-Za-z*]/', trim(substr($atom, 30, 4))) === 1;
     }
 
     private function isCacheEnabled(): bool
@@ -315,10 +407,6 @@ class Molecule extends Component
 
     public function render(): View
     {
-        if ($this->getSourceFingerprint() !== $this->resolvedSource) {
-            $this->resolveMoleculeData();
-        }
-
         /** @var view-string $viewName */
         $viewName = 'livewire-molecule::components.molecule';
 

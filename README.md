@@ -45,7 +45,7 @@ Run `php artisan serve` and open the URL it prints. You should see a rotating ba
 - 🔄 Three display modes: `interactive`, `rotating`, `static`
 - ⚡ Reactive molecule, mode, style, width, and height updates from Livewire parent components
 - 🎯 Automatic 3D coordinate generation from SMILES/InChI
-- 🔒 Configurable 3Dmol.js script URL for self-hosting, offline, or strict CSP setups
+- 🔒 Configurable 3Dmol.js script URL for self-hosting or offline use, with optional Subresource Integrity
 
 ## Requirements
 
@@ -203,7 +203,21 @@ class MoleculeExplorer extends Component
 </div>
 ```
 
-You can also trigger a manual re-resolution from within the component via its public `refresh()` Livewire action.
+You can also re-resolve the current molecule with the public `refresh()` Livewire action. It uses the configured structure cache and accepts one manual refresh per viewer every two seconds.
+
+### Lazy loading and large structures
+
+Use Livewire's `lazy` option to load a viewer when it enters the viewport:
+
+```blade
+<livewire:molecule lazy pdb="1CRN" />
+```
+
+This moves the initial lookup to a later Livewire request. The lookup still runs synchronously in that request, and once the viewer loads its state still counts toward subsequent Livewire request sizes.
+
+Livewire includes the resolved structure in the viewer's snapshot as `moleculeData`. An inline `sdf` also appears in the snapshot as an input, so its text can be sent twice. Livewire can send reactive child snapshots along with a parent update, even for changes unrelated to the molecule. The size limit applies to the whole JSON request, including escaping, other component snapshots and all viewers in the batch. A page can render successfully and then hit the limit on its next update.
+
+Livewire 4.4.8 and 4.4.14 default to a 1 MiB request limit (1,048,576 bytes). On Livewire versions with this guard, configure the byte limit under `payload.max_size` in your application's `config/livewire.php` (`livewire.payload.max_size`). If you raise it, account for the bandwidth and server work of larger updates, as well as any request limits enforced by your web server or proxy.
 
 ## Component Props
 
@@ -232,7 +246,7 @@ return [
     // Default background color
     'default_background' => '#ffffff',
 
-    // HTTP timeout for external APIs (seconds)
+    // Total HTTP timeout per external request (seconds)
     'timeout' => 10,
 
     // URL for the 3Dmol.js script (set to null if self-bundled via Vite)
@@ -267,7 +281,9 @@ For extra supply-chain protection, set `script_integrity` to a Subresource Integ
 'script_integrity' => 'sha384-im1q6KeE/I9CzisqKyDaaKEOraUbZkj2RCRtmq8lpMuZJTjPhLB1xXd8ZzMhxX3R',
 ```
 
-Clear or replace `script_integrity` whenever you change `script_url`. If you change only the CDN host but serve the same 3Dmol.js 3.0.0 bytes, the hash remains valid. Also update your CSP to allow the configured host (for example `cdn.jsdelivr.net`) in `script-src`.
+Clear or replace `script_integrity` whenever you change `script_url`. If you change only the CDN host but serve the same 3Dmol.js 3.0.0 bytes, the hash remains valid. Allow the configured host (for example `cdn.jsdelivr.net`) in `script-src` when loading the asset from a CDN.
+
+The packaged Blade viewer requires Livewire's default Alpine build and a policy that permits its expression evaluation (`'unsafe-eval'`). Livewire's [CSP-safe mode](https://livewire.laravel.com/docs/4.x/csp) (`livewire.csp_safe = true`) cannot evaluate the viewer's inline Alpine code. Self-hosting or bundling controls the origin of 3Dmol.js.
 
 ## Input Format Priority
 
@@ -289,15 +305,17 @@ This package relies on these free public APIs for structure retrieval and conver
 | [PubChem](https://pubchem.ncbi.nlm.nih.gov/) | Fetch compound structures | 5 req/sec |
 | [NCI CACTUS](https://cactus.nci.nih.gov/) | SMILES/InChI → 3D conversion | Best effort |
 
+The `timeout` setting applies per request (10 seconds by default) and the connection timeout is at most 3 seconds. A PubChem 3D lookup that returns 404 can make a second request for 2D data. External structures must contain recognizable PDB or SDF records, use UTF-8 text and be at most 16 MiB. When caching is enabled, qualifying failures such as missing structures, timeouts and malformed responses are cached for 30 seconds. Successful responses use `cache.ttl`.
+
 For production use with high traffic, consider implementing your own conversion service or caching aggressively.
 
 ## Troubleshooting
 
-### "Failed to convert SMILES to 3D structure"
+### "Unable to load the molecule structure"
 
-- Verify the SMILES string is valid
-- The NCI CACTUS service may be temporarily unavailable
-- Some complex molecules may fail to convert
+- Verify the identifier is valid and the source has a structure in the requested format.
+- Check the Laravel logs for details from the external lookup.
+- Allow the brief failure cache to expire before retrying after an outage.
 
 ### Molecule appears blank or shows a 3Dmol.js load error
 
@@ -305,7 +323,7 @@ For production use with high traffic, consider implementing your own conversion 
 - Ensure `cdn.jsdelivr.net` (or your configured `script_url` host) is reachable from the browser
 - Verify the molecule data is being resolved (check `$moleculeData` property)
 
-### "Cannot connect to [API]" or blank molecule in production
+### External API requests fail in production
 
 **This package requires outbound HTTP access** to external APIs for SMILES/InChI conversion and PubChem/PDB data fetching.
 
