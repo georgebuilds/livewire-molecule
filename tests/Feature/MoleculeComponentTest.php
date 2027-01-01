@@ -15,6 +15,7 @@ use Illuminate\Auth\GenericUser;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request as UpstreamRequest;
 use Illuminate\Http\Request;
+use Illuminate\Session\ArraySessionHandler;
 use Illuminate\Session\Store;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Cache;
@@ -54,7 +55,12 @@ class FixtureResolver extends MoleculeResolver
 
 function viewerRequest(?Store $session = null): Request
 {
-    $session ??= new Store('molecule-test', Session::driver()->getHandler());
+    if ($session === null) {
+        $handler = config('session.driver') === 'compatibility-sqlite'
+            ? Session::driver()->getHandler()
+            : new ArraySessionHandler(120);
+        $session = new Store('molecule-test', $handler);
+    }
     $session->start();
     $request = Request::create('http://localhost/_molecule/structure');
     $request->setLaravelSession($session);

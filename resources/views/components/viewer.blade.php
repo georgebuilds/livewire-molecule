@@ -9,7 +9,7 @@
 </div>
 
 @assets
-    <link rel="stylesheet" href="{{ ViewerAssets::url('molecule-viewer.css') }}" data-navigate-track @if(Vite::cspNonce()) nonce="{{ Vite::cspNonce() }}" @endif>
+    <link rel="stylesheet" href="{{ ViewerAssets::url('molecule-viewer.css') }}" data-molecule-styles data-navigate-track @if(Vite::cspNonce()) nonce="{{ Vite::cspNonce() }}" @endif>
     <script src="{{ ViewerAssets::url('molecule-viewer.js') }}"
         data-navigate-track
         data-molecule-runtime="{{ ViewerAssets::version() }}"

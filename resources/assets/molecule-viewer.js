@@ -1,9 +1,12 @@
 (() => {
     'use strict';
 
-    if (window.LivewireMolecule) return;
-
     const script = document.currentScript;
+    if (window.LivewireMolecule) {
+        script.remove();
+        deduplicateAssets();
+        return;
+    }
     const version = script.dataset.moleculeRuntime;
     const protocol = 1;
     const maxBytes = 8 * 1024 * 1024;
@@ -15,6 +18,18 @@
     let vendorAttempts = 0;
     let hooksInstalled = false;
     let navigating = false;
+
+    function deduplicateAssets() {
+        const seen = new Set();
+        const assets = document.querySelectorAll(
+            'script[data-molecule-runtime], script[data-molecule-vendor], link[data-molecule-styles]',
+        );
+        for (const asset of assets) {
+            const key = asset.src || asset.href;
+            if (seen.has(key)) asset.remove();
+            else seen.add(key);
+        }
+    }
 
     const messages = {
         empty: 'No molecule identifier provided. Select a structure to begin.',
@@ -468,6 +483,7 @@
     });
     document.addEventListener('livewire:navigated', () => {
         navigating = false;
+        deduplicateAssets();
         scan(document);
     });
     new MutationObserver((mutations) => {

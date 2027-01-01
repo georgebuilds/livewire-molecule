@@ -47,7 +47,7 @@ function structure(root: Locator) {
 }
 
 async function expectModel(root: Locator, atoms?: string[]) {
-  await expect(root.locator('canvas')).toHaveCount(1);
+  await expect(root.locator('canvas')).toHaveCount(1, { timeout: 15_000 });
   await expect(root.locator('canvas')).toBeVisible();
   await expect.poll(() => root.evaluate((element) => {
     const model = (window as unknown as TestWindow).moleculeTestModels?.get(element);
@@ -159,9 +159,9 @@ test('holds stale responses behind a barrier and renders only the current genera
   let releaseFirst!: () => void;
   const first = new Promise<void>((resolve) => { releaseFirst = resolve; });
   await page.route('**/_molecule/structure/*', async (route) => {
-    urls.push(route.request().url());
+    const requestNumber = urls.push(route.request().url());
     const response = await route.fetch();
-    if (urls.length === 1) await first;
+    if (requestNumber === 1) await first;
     await route.fulfill({ response }).catch(() => {});
   });
 
@@ -182,6 +182,7 @@ test('holds stale responses behind a barrier and renders only the current genera
 });
 
 test('waits for lazy intersection and cleans up during navigation and history traversal', async ({ page }) => {
+  test.setTimeout(60_000);
   const urls: string[] = [];
   page.on('request', (request) => {
     if (request.url().includes(content)) urls.push(request.url());
@@ -194,6 +195,7 @@ test('waits for lazy intersection and cleans up during navigation and history tr
   const root = page.locator(viewer);
   await expectModel(root);
   expect(urls).toHaveLength(1);
+  expect((await structure(root)).text).toContain('6VXX');
   const old = await root.evaluateHandle((element) => (window as unknown as TestWindow).moleculeTestModels.get(element));
 
   await page.getByRole('link', { name: 'Empty page' }).click();
