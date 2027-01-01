@@ -9,7 +9,9 @@ generated:
 
 # Viewer rendering and deployment
 
-The Livewire component resolves the molecule data and format on the server. The Alpine viewer batches changes to inputs that require a rebuild, disposes the previous 3Dmol viewer and its resources, then initializes 3Dmol.js with the latest component state. Style, mode, and size updates have their own rendering paths.
+The Livewire component accepts source changes from its parent and emits a small versioned descriptor. The browser requests identifier or reference bytes from the session-bound structure route. The resolver checks access, retrieves and validates content, and reuses the public cache when enabled. Raw SDF uses the committed child snapshot. The package runtime owns each viewer and disposes it on source change, unmount and navigation. Style, mode and size updates reuse the loaded structure.
+
+The package serves digest-versioned JavaScript and CSS. Applications can publish the same bytes for static delivery and can publish the Blade wrapper separately. The integration contracts are documented in the upgrade and deployment guides under docs.
 
 The landing page is a standalone demo. It starts with a 2D canvas projection of the 3D structure and upgrades to WebGL when 3Dmol.js is available. If WebGL fails during initialization or a preset redraw, the demo resumes the canvas renderer with the selected preset and displays the active renderer in the badge.
 

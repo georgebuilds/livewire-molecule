@@ -8,20 +8,22 @@
 
 A Laravel Livewire component for 3D molecular visualization powered by [3DMol.js](https://3dmol.csb.pitt.edu/).
 
+See the [upgrade guide](docs/upgrade-to-4.md) and [release notes](docs/releases/4.0.0.md) for Livewire Molecule 4.0.
+
 [Rotate aspirin in your browser and copy the Livewire component.](https://georgebuilds.github.io/livewire-molecule/#dmol-container)
 
 <img src="./.github/molecules.png" alt="Molecule visualization" />
 
 ## Render aspirin in Blade
 
-Choose **Blade + Livewire** when your Laravel page is a `.blade.php` view. The component looks up the PubChem ID on your server and caches the structure. Choose **Vue + Inertia** for a Vue page using the [Camavel example](https://github.com/georgebuilds/livewire-molecule/tree/main/examples/camavel). That path uses Camavel v0.2.0 with its pinned toolchain and Node.js 24+. The snippet imports the example’s Vue component and bundled SDF file.
+Choose **Blade + Livewire** when your Laravel page is a `.blade.php` view. Your Laravel app resolves and caches the PubChem structure. Choose **Vue + Inertia** for a Vue page using the [Camavel example](https://github.com/georgebuilds/livewire-molecule/tree/main/examples/camavel). That path uses Camavel v0.2.0 with its pinned toolchain and Node.js 24+. The snippet imports the example’s Vue component and bundled SDF file.
 
 For a fresh Blade app, use Composer 2 and PHP 8.3+ with [Laravel’s required PHP extensions](https://laravel.com/docs/12.x/deployment#server-requirements), including PDO SQLite for the default database and the DOM and XML extensions for the scaffold’s development dependencies. The package requires Laravel `^12.74.0` or `^13.44.1` and installs Livewire `^4.4.8` with Alpine.js. The aspirin lookup needs HTTPS from PHP to `pubchem.ncbi.nlm.nih.gov`, and the browser needs WebGL and access to `cdn.jsdelivr.net` for 3Dmol.js.
 
 ```bash
 composer create-project laravel/laravel aspirin "^12.0"
 cd aspirin
-composer require "georgebuilds/livewire-molecule:^3.0"
+composer require "georgebuilds/livewire-molecule:^4.0"
 ```
 
 Open the [aspirin viewer](https://georgebuilds.github.io/livewire-molecule/#dmol-container) and copy the **Blade + Livewire** snippet. Replace `resources/views/welcome.blade.php` in the fresh app with this page, pasting the snippet inside the body. Laravel already serves this view at `/`.
@@ -41,6 +43,7 @@ Run `php artisan serve` and open the URL it prints. You should see a rotating ba
 ## Features
 
 - 🧪 Multiple input formats: SMILES, InChI, PDB ID, PubChem CID (3D conformers with 2D fallback), or raw SDF data
+- 🔑 Opt-in application references for larger or private PDB and SDF structures
 - 🎨 Multiple visualization styles: `stick`, `sphere`, `ball-and-stick`, `cartoon`, `line`, `cross`
 - 🔄 Three display modes: `interactive`, `rotating`, `static`
 - ⚡ Reactive molecule, mode, style, width, and height updates from Livewire parent components
@@ -49,7 +52,7 @@ Run `php artisan serve` and open the URL it prints. You should see a rotating ba
 
 ## Requirements
 
-- PHP 8.3+ *(PHP 8.2 security support ends 2026-12-31)*
+- PHP 8.3+ (PHP 8.2 is outside the package's supported range)
 - Laravel 12.74.0+ or 13.44.1+
 - Livewire 4.4.8+ *(for Livewire 3.x on Laravel 10–12, install the 2.0.x line with `composer require "georgebuilds/livewire-molecule:~2.0.2"`)*
 - Alpine.js (included with Livewire)
@@ -63,15 +66,19 @@ Run `php artisan serve` and open the URL it prints. You should see a rotating ba
 
 On PHP 8.6, warnings from Laravel 12's built-in session handlers can cause request failures. The Laravel 12 CI jobs use a compatible handler in the [test setup](CONTRIBUTING.md#running-tests-static-analysis-and-linting).
 
-> **v3 requires PHP 8.3+ and Laravel 12.74+ or 13.44+.** Laravel 11 and PHP 8.2 are no longer supported. Livewire 4 applications that still need Laravel 11 or PHP 8.2 should stay on `georgebuilds/livewire-molecule:^2.3`.
+> **Upgrading from 3.x?** Read the [4.0 upgrade guide](docs/upgrade-to-4.md) for published views, resolver hooks, browser readers and ticket storage.
 
 ## Installation
 
 ```bash
-composer require georgebuilds/livewire-molecule
+composer require "georgebuilds/livewire-molecule:^4.0"
 ```
 
-Optionally publish the config file and/or Blade views:
+### Cache requirements
+
+Identifier and reference viewers use Laravel's `web` session and a persistent ticket store with atomic locks. The application's default cache store also needs atomic locks for public lookups, even when result caching is disabled or tickets use a separate store. A standard Laravel app can use its database cache with its cache tables in place. See [structure delivery and deployment](docs/viewer-deployment.md).
+
+To customize configuration or the Blade wrapper, publish them with:
 
 ```bash
 php artisan vendor:publish --tag=molecule-config
@@ -213,11 +220,17 @@ Use Livewire's `lazy` option to load a viewer when it enters the viewport:
 <livewire:molecule lazy pdb="1CRN" />
 ```
 
-This moves the initial lookup to a later Livewire request. The lookup still runs synchronously in that request, and once the viewer loads its state still counts toward subsequent Livewire request sizes.
+The real mount happens in a later Livewire request. After it mounts, the browser fetches the structure while loading 3Dmol.js. Eager viewers start immediately. Use `defer` to mount after the initial page load.
 
-Livewire includes the resolved structure in the viewer's snapshot as `moleculeData`. An inline `sdf` also appears in the snapshot as an input, so its text can be sent twice. Livewire can send reactive child snapshots along with a parent update, even for changes unrelated to the molecule. The size limit applies to the whole JSON request, including escaping, other component snapshots and all viewers in the batch. A page can render successfully and then hit the limit on its next update.
+Resolved identifier and reference data leave Livewire state. The structure route accepts up to **8 MiB decoded** per response. Raw `sdf` remains in the child snapshot. Start under **128 KiB per raw prop** and measure the entire Livewire update, including the parent's state and any lazy mount parameters. Livewire 4.4.8 defaults to a **1 MiB** update cap via `livewire.payload.max_size`. Aim to stay below half of the configured cap.
 
-Livewire 4.4.8 and 4.4.14 default to a 1 MiB request limit (1,048,576 bytes). On Livewire versions with this guard, configure the byte limit under `payload.max_size` in your application's `config/livewire.php` (`livewire.payload.max_size`). If you raise it, account for the bandwidth and server work of larger updates, as well as any request limits enforced by your web server or proxy.
+### Application-owned structures
+
+Pass a short opaque reference with `:structure-ref="$entry->viewer_reference"`. Store and authorize the structure in your app using the [reference resolver hooks](docs/viewer-deployment.md#authorize-private-references). Keep other source props empty when supplying a reference.
+
+### Reading structures
+
+In PHP, `MoleculeResolver::resolve($source, $context)` resolves a source supplied by your application. In JavaScript, `window.LivewireMolecule.getStructure(root)` reads the structure currently shown in a viewer. The [upgrade guide](docs/upgrade-to-4.md) includes both examples.
 
 ## Component Props
 
@@ -227,7 +240,8 @@ Livewire 4.4.8 and 4.4.14 default to a 1 MiB request limit (1,048,576 bytes). On
 | `inchi` | `?string` | `null` | Yes | InChI string converted via NCI CACTUS |
 | `pdb` | `?string` | `null` | Yes | RCSB PDB ID (e.g., `1CRN`) |
 | `pubchem-cid` | `?string` | `null` | Yes | PubChem CID (requests 3D SDF with 2D fallback) |
-| `sdf` | `?string` | `null` | Yes | Raw SDF content (no external API calls) |
+| `sdf` | `?string` | `null` | Yes | Small raw SDF content |
+| `structure-ref` | `?string` | `null` | Yes | Exclusive application reference requiring a resolver policy |
 | `mode` | `string` | `'interactive'` | Yes | `'interactive'`, `'rotating'`, or `'static'` |
 | `style` | `string` | `'stick'` | Yes | `'stick'`, `'sphere'`, `'ball-and-stick'`, `'cartoon'`, `'line'`, or `'cross'` |
 | `background-color` | `?string` | config (`'#ffffff'`) | No (mount only) | Viewer background CSS color |
@@ -255,6 +269,12 @@ return [
     // Optional Subresource Integrity hash for script_url; rendered when set
     'script_integrity' => null,
 
+    // Set a path under public/ to serve statically published assets
+    'assets_path' => '',
+
+    // Defaults to the application cache with the `web` middleware group
+    'tickets' => ['store' => '', 'middleware' => []],
+
     // Default 3Dmol.js options
     'viewer_options' => [],
     'model_options' => [],
@@ -281,9 +301,9 @@ For extra supply-chain protection, set `script_integrity` to a Subresource Integ
 'script_integrity' => 'sha384-im1q6KeE/I9CzisqKyDaaKEOraUbZkj2RCRtmq8lpMuZJTjPhLB1xXd8ZzMhxX3R',
 ```
 
-Clear or replace `script_integrity` whenever you change `script_url`. If you change only the CDN host but serve the same 3Dmol.js 3.0.0 bytes, the hash remains valid. Allow the configured host (for example `cdn.jsdelivr.net`) in `script-src` when loading the asset from a CDN.
+Integrity is opt-in for both the default CDN and custom script URLs. Clear or replace an explicit hash when switching to different bytes. Cross-origin SRI requires CORS from the serving host.
 
-The packaged Blade viewer requires Livewire's default Alpine build and a policy that permits its expression evaluation (`'unsafe-eval'`). Livewire's [CSP-safe mode](https://livewire.laravel.com/docs/4.x/csp) (`livewire.csp_safe = true`) cannot evaluate the viewer's inline Alpine code. Self-hosting or bundling controls the origin of 3Dmol.js.
+The external package runtime supports [Livewire CSP-safe mode](https://livewire.laravel.com/docs/4.x/csp) with a compatible nonce and policy. See the [CSP fixture policy and deployment guidance](docs/viewer-deployment.md#content-security-policy) for script, style and connection directives.
 
 ## Input Format Priority
 
@@ -305,7 +325,7 @@ This package relies on these free public APIs for structure retrieval and conver
 | [PubChem](https://pubchem.ncbi.nlm.nih.gov/) | Fetch compound structures | 5 req/sec |
 | [NCI CACTUS](https://cactus.nci.nih.gov/) | SMILES/InChI → 3D conversion | Best effort |
 
-The `timeout` setting applies per request (10 seconds by default) and the connection timeout is at most 3 seconds. A PubChem 3D lookup that returns 404 can make a second request for 2D data. External structures must contain recognizable PDB or SDF records, use UTF-8 text and be at most 16 MiB. When caching is enabled, qualifying failures such as missing structures, timeouts and malformed responses are cached for 30 seconds. Successful responses use `cache.ttl`.
+The `timeout` setting applies per request (10 seconds by default) and the connection timeout is at most 3 seconds. A PubChem 3D lookup that returns 404 can make a second request for 2D data. External structures must contain recognizable PDB or SDF records, use UTF-8 text and be at most 8 MiB decoded. When caching is enabled, qualifying failures such as missing structures, timeouts and malformed responses are cached for 30 seconds. Successful responses use `cache.ttl`.
 
 For production use with high traffic, consider implementing your own conversion service or caching aggressively.
 
@@ -321,7 +341,7 @@ For production use with high traffic, consider implementing your own conversion 
 
 - Check the browser console for JavaScript or CSP errors
 - Ensure `cdn.jsdelivr.net` (or your configured `script_url` host) is reachable from the browser
-- Verify the molecule data is being resolved (check `$moleculeData` property)
+- Inspect the viewer’s status and the named `molecule.structure` request in the browser. Check that the session and ticket store are available.
 
 ### External API requests fail in production
 
@@ -348,7 +368,12 @@ And ensure your browser / Content Security Policy allows loading `cdn.jsdelivr.n
 <livewire:molecule :sdf="$sdfData" />
 ```
 
-## Upgrade Guide (v2 → v3)
+## Upgrade guides
+
+- [Upgrade from 3.x to 4.x](docs/upgrade-to-4.md)
+- [4.0 release notes](docs/releases/4.0.0.md)
+
+### Upgrade from 2.x to 3.x
 
 v3 drops Laravel 11 and PHP 8.2 support. The component API, configuration keys, and published assets are unchanged.
 

@@ -1,5 +1,5 @@
 env:
-  - CACHE_STORE=array
+  - CACHE_STORE=file
 
 providers:
   - Livewire\LivewireServiceProvider

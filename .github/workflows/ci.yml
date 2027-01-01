@@ -232,3 +232,54 @@ jobs:
 
       - name: Run browser smoke test
         run: npm run test:browser
+
+  installed-browser:
+    needs: docs
+    if: ${{ !cancelled() && needs.docs.outputs.readme_only != 'true' }}
+    name: "Installed app (PHP ${{ matrix.php }} / Laravel ${{ matrix.laravel }})"
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - php: "8.4"
+            laravel: "12"
+          - php: "8.6"
+            laravel: "13"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          tools: composer:v2
+          extensions: pdo_sqlite
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+      - name: Install browser dependencies
+        run: |
+          npm install --no-audit --no-fund
+          npx playwright install --with-deps chromium
+      - name: Install the package in a fresh Laravel app
+        env:
+          LARAVEL_MAJOR: ${{ matrix.laravel }}
+        run: bash tests/Installed/setup.sh "$LARAVEL_MAJOR" "$RUNNER_TEMP/molecule-consumer"
+      - name: Exercise database and file stores with production caches
+        env:
+          LARAVEL_MAJOR: ${{ matrix.laravel }}
+          APP_ENV: production
+          APP_DEBUG: "false"
+          MOLECULE_EXPECT_CACHED_APP: "1"
+          MOLECULE_INSTALLED_APP: ${{ runner.temp }}/molecule-consumer
+        run: |
+          if [ "$LARAVEL_MAJOR" = "13" ]; then
+            export MOLECULE_EXPECT_RESTRICTED_CACHE=1
+          fi
+          for store in database file; do
+            export CACHE_STORE="$store"
+            php "$MOLECULE_INSTALLED_APP/artisan" config:cache
+            php "$MOLECULE_INSTALLED_APP/artisan" route:cache
+            npm run test:browser
+          done

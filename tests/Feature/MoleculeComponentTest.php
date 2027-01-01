@@ -1,143 +1,474 @@
 <?php
 
 use GeorgeBuilds\Molecule\Components\Molecule;
+use GeorgeBuilds\Molecule\MoleculeException;
+use GeorgeBuilds\Molecule\MoleculeFormat;
+use GeorgeBuilds\Molecule\MoleculeResolver;
+use GeorgeBuilds\Molecule\MoleculeSource;
+use GeorgeBuilds\Molecule\ResolutionContext;
+use GeorgeBuilds\Molecule\ResolvedMolecule;
+use GeorgeBuilds\Molecule\StructureController;
+use GeorgeBuilds\Molecule\StructureTickets;
+use GeorgeBuilds\Molecule\Tests\Support\BrowserStructures;
+use GeorgeBuilds\Molecule\ViewerAssets;
+use Illuminate\Auth\GenericUser;
 use Illuminate\Http\Client\ConnectionException;
-use Illuminate\Http\Client\Request;
+use Illuminate\Http\Client\Request as UpstreamRequest;
+use Illuminate\Http\Request;
+use Illuminate\Session\ArraySessionHandler;
+use Illuminate\Session\Store;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Route;
-use Livewire\Features\SupportReactiveProps\SupportReactiveProps;
+use Illuminate\Support\Facades\Session;
+use Illuminate\Support\Str;
+use Livewire\Features\SupportReactiveProps\CannotMutateReactivePropException;
 use Livewire\Livewire;
 
-function pdbStructure(string $name = '1CRN'): string
+class FixtureResolver extends MoleculeResolver
 {
-    return "HEADER    {$name}\n"
-        ."ATOM      1  N   THR A   1      17.047  14.099   3.625  1.00 13.79           N\n"
-        ."END\n";
-}
+    public bool $allowed = true;
 
-function sdfStructure(string $name = 'Ethanol'): string
-{
-    return $name."\n".<<<'SDF'
-          Workbench
+    public int $loads = 0;
 
-          3  2  0  0  0  0            999 V2000
-           -1.2000    0.0000    0.0000 C   0  0  0  0  0  0  0  0  0  0  0  0
-            0.0000    0.8000    0.0000 C   0  0  0  0  0  0  0  0  0  0  0  0
-            1.2000    0.0000    0.0000 O   0  0  0  0  0  0  0  0  0  0  0  0
-          1  2  1  0
-          2  3  1  0
-        M  END
-        $$$$
-        SDF;
-}
+    protected function canAccessReference(string $reference, ResolutionContext $context): bool
+    {
+        return $this->allowed && $context->scope === 'lab' && in_array($reference, ['ref-sdf', 'ref-pdb'], true);
+    }
 
-class CustomPdbMolecule extends Molecule
-{
-    public function hydrate(): void {}
+    protected function loadReference(string $reference, ResolutionContext $context): ResolvedMolecule
+    {
+        $this->loads++;
+
+        return $reference === 'ref-sdf'
+            ? new ResolvedMolecule(BrowserStructures::sdf(), MoleculeFormat::Sdf)
+            : new ResolvedMolecule(BrowserStructures::pdb('4HHB'), MoleculeFormat::Pdb);
+    }
 
     protected function fetchFromPdb(string $pdbId): string
     {
-        return pdbStructure($pdbId);
+        return BrowserStructures::pdb($pdbId);
     }
 }
 
-it('renders without errors', function () {
-    Livewire::test(Molecule::class)
-        ->assertStatus(200);
-});
+function viewerRequest(?Store $session = null): Request
+{
+    if ($session === null) {
+        $handler = config('session.driver') === 'compatibility-sqlite'
+            ? Session::driver()->getHandler()
+            : new ArraySessionHandler(120);
+        $session = new Store('molecule-test', $handler);
+    }
+    $session->start();
+    $request = Request::create('http://localhost/_molecule/structure');
+    $request->setLaravelSession($session);
 
-it('shows error when no molecule identifier provided', function () {
-    Livewire::test(Molecule::class)
-        ->assertSet('error', 'No molecule identifier provided. Use smiles, inchi, pdb, sdf, or pubchem-cid.');
-});
+    return $request;
+}
 
-it('accepts sdf data directly', function () {
-    $sdfData = 'mock sdf content';
-
-    Livewire::test(Molecule::class, ['sdf' => $sdfData])
-        ->assertSet('moleculeData', $sdfData)
-        ->assertSet('moleculeFormat', 'sdf')
-        ->assertSet('error', null);
-});
-
-it('prefers sdf over other identifiers', function () {
-    Http::fake([
-        'https://files.rcsb.org/download/*' => Http::response(pdbStructure('pdb data')),
+beforeEach(function () {
+    config()->set('cache.serializable_classes', false);
+    config()->set('cache.stores.molecule-test', [
+        'driver' => 'file',
+        'path' => sys_get_temp_dir().'/molecule-test-'.Str::random(12),
     ]);
+    config()->set('livewire-molecule.tickets.store', 'molecule-test');
+    Http::preventStrayRequests();
+});
 
-    Livewire::test(Molecule::class, [
-        'sdf' => 'primary sdf',
-        'pdb' => '1CRN',
-        'smiles' => 'CCO',
-    ])
-        ->assertSet('moleculeData', 'primary sdf')
-        ->assertSet('moleculeFormat', 'sdf');
+afterEach(function () {
+    File::deleteDirectory(config('cache.stores.molecule-test.path'));
+});
 
+it('renders an empty viewer without any upstream requests', function () {
+    Http::fake();
+    Livewire::test(Molecule::class)->assertStatus(200)->assertSet('descriptor.mode', 'empty');
     Http::assertNothingSent();
 });
 
-it('prefers pdb over pubchem and conversions', function () {
-    Http::fake([
-        'https://files.rcsb.org/download/*' => Http::response(pdbStructure('pdb data')),
-    ]);
+it('uses the validated raw snapshot in preference to legacy identifiers', function () {
+    $sdf = BrowserStructures::sdf();
+    Http::fake();
 
-    Livewire::test(Molecule::class, [
-        'pdb' => '1CRN',
-        'pubchemCid' => '2244',
-        'smiles' => 'CCO',
-    ])
-        ->assertSet('moleculeData', pdbStructure('pdb data'))
-        ->assertSet('moleculeFormat', 'pdb');
+    $component = Livewire::test(Molecule::class, ['sdf' => $sdf, 'pdb' => '4HHB', 'smiles' => 'CCO'])
+        ->assertSet('descriptor.mode', 'raw')
+        ->assertSet('sdf', $sdf);
+    expect($component->snapshot['data'] ?? $component->instance()->getPublicPropertiesDefinedBySubClass())
+        ->not->toHaveKey('moleculeData');
+    expect(substr_count($component->html(), 'MOLECULE-TEST-Ethanol'))->toBe(1);
+    Http::assertNothingSent();
 });
 
-it('prefers pubchem over smiles and inchi', function () {
-    Http::fake([
-        'https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/cid/*' => Http::response(sdfStructure('pubchem data')),
-    ]);
-
-    Livewire::test(Molecule::class, [
-        'pubchemCid' => '2244',
-        'smiles' => 'CCO',
-        'inchi' => 'InChI=1S/C2H6O/c1-2-3/h3H,2H2,1H3',
-    ])
-        ->assertSet('moleculeData', sdfStructure('pubchem data'))
-        ->assertSet('moleculeFormat', 'sdf');
+it('rejects malformed raw structures and exclusive source conflicts', function () {
+    Livewire::test(Molecule::class, ['sdf' => '<html>oops</html>'])->assertSet('descriptor.error', 'invalid-format');
+    Livewire::test(Molecule::class, ['structureRef' => 'ref-sdf', 'pdb' => '4HHB'])->assertSet('descriptor.error', 'source-conflict');
 });
 
-it('converts inchi to sdf through cactus', function () {
-    Cache::flush();
-
-    $inchi = 'InChI=1S/C2H6O/c1-2-3/h3H,2H2,1H3';
-
-    Http::fake([
-        'https://cactus.nci.nih.gov/chemical/structure/*/sdf' => Http::response(sdfStructure('inchi sdf')),
-    ]);
-
-    Livewire::test(Molecule::class, ['inchi' => $inchi])
-        ->assertSet('moleculeData', sdfStructure('inchi sdf'))
-        ->assertSet('moleculeFormat', 'sdf')
-        ->assertSet('error', null);
-
-    Http::assertSent(fn (Request $request): bool => $request->url() === 'https://cactus.nci.nih.gov/chemical/structure/InChI%3D1S/C2H6O/c1-2-3/h3H%2C2H2%2C1H3/sdf');
+it('sanitizes invalid UTF-8 in raw state before the snapshot is serialized', function () {
+    Livewire::test(Molecule::class, ['sdf' => "\xff"])
+        ->assertSet('descriptor.error', 'invalid-format')
+        ->assertSet('sdf', "\0");
 });
 
-it('preserves stereochemical slashes and encodes other delimiters for cactus', function (string $smiles, string $encoded) {
-    Http::fake([
-        'https://cactus.nci.nih.gov/chemical/structure/*/sdf' => Http::response(sdfStructure('smiles sdf')),
-    ]);
+it('renders a ticket for the first legacy identifier without resolving in mount', function () {
+    Route::middleware('web')->get('/viewer', fn () => Blade::render('<livewire:molecule pdb="4HHB" pubchem-cid="2244" smiles="CCO" inchi="InChI=1S/C" />'));
+    Http::fake(['https://files.rcsb.org/download/4HHB.pdb' => Http::response(BrowserStructures::pdb('4HHB'))]);
 
-    Livewire::test(Molecule::class, ['smiles' => $smiles])
-        ->assertSet('error', null);
+    $page = $this->get('/viewer')->assertOk()->assertDontSee('MOLECULE-TEST');
+    Http::assertNothingSent();
+    preg_match('~/_molecule/structure/[a-f0-9]{64}~', str_replace('\\/', '/', $page->getContent()), $matches);
+    expect($matches)->not->toBeEmpty();
+    foreach ($page->headers->getCookies() as $cookie) {
+        $this->withUnencryptedCookie($cookie->getName(), $cookie->getValue());
+    }
+    $this->get($matches[0])->assertOk()
+        ->assertHeader('X-Molecule-Format', 'pdb')
+        ->assertHeader('X-Content-Type-Options', 'nosniff')
+        ->assertHeader('Cross-Origin-Resource-Policy', 'same-origin')
+        ->assertContent(BrowserStructures::pdb('4HHB'));
+    Http::assertSentCount(1);
+});
 
-    Http::assertSent(fn (Request $request): bool => $request->url() === "https://cactus.nci.nih.gov/chemical/structure/{$encoded}/sdf");
+it('keeps the raw generation for style, unused sources and generic refresh', function () {
+    $viewer = Livewire::test(Molecule::class, ['sdf' => BrowserStructures::sdf(), 'smiles' => 'CCO']);
+    $viewer->call('$refresh')->assertSet('descriptor.generation', 1);
+    $component = $viewer->instance();
+    $component->smiles = 'C';
+    $component->style = 'sphere';
+    $component->hydrateDescriptor();
+    expect($component->descriptor['generation'])->toBe(1);
+
+    $component->sdf = BrowserStructures::sdf(large: true);
+    $component->hydrateDescriptor();
+    expect($component->descriptor['generation'])->toBe(2);
+});
+
+it('guards refresh against a pending browser source edit', function () {
+    Http::fake();
+    $viewer = Livewire::test(Molecule::class, ['pdb' => '4HHB']);
+    $component = $viewer->instance();
+    $before = $component->descriptor;
+    $component->pdb = '6VXX';
+    $component->refresh();
+    expect($component->descriptor)->toBe($before);
+    expect(fn () => $viewer->set('pdb', '6VXX'))->toThrow(CannotMutateReactivePropException::class);
+    Http::assertNothingSent();
+});
+
+it('leaves the active grant intact when an incoming update bundles a source edit with refresh', function () {
+    Route::middleware('web')->get('/viewer', fn () => Blade::render('<livewire:molecule pdb="4HHB" />'));
+    Http::fake(['https://files.rcsb.org/download/4HHB.pdb' => Http::response(BrowserStructures::pdb('4HHB'))]);
+    $page = $this->get('/viewer')->assertOk();
+    foreach ($page->headers->getCookies() as $cookie) {
+        $this->withUnencryptedCookie($cookie->getName(), $cookie->getValue());
+    }
+    preg_match('/wire:snapshot="([^"]+)"/', $page->getContent(), $matches);
+    $snapshot = html_entity_decode($matches[1], ENT_QUOTES);
+
+    $this->postJson(Livewire::getUpdateUri(), [
+        'components' => [[
+            'snapshot' => $snapshot,
+            'updates' => ['pdb' => '6VXX'],
+            'calls' => [['path' => '', 'method' => 'refresh', 'params' => []]],
+        ]],
+    ], ['X-Livewire' => 'true'])->assertServerError();
+
+    Http::assertNothingSent();
+    $url = json_decode($snapshot, true)['data']['descriptor'][0]['url'];
+    $this->get($url)->assertOk()->assertContent(BrowserStructures::pdb('4HHB'));
+    Http::assertSentCount(1);
+});
+
+it('fails with an actionable descriptor on a process-local store', function () {
+    config()->set('livewire-molecule.tickets.store', 'array');
+    Livewire::test(Molecule::class, ['pdb' => '4HHB'])->assertSet('descriptor.error', 'store-unavailable');
+});
+
+it('authorizes the active ticket by generation, session and tenant before resolution', function () {
+    $tickets = app(StructureTickets::class);
+    $request = viewerRequest();
+    $context = new ResolutionContext(scope: 'tenant-a');
+    $source = MoleculeSource::pdb('4HHB');
+    $instance = Str::random(20);
+    $first = $tickets->rotate($request, $context, $instance, 0, $source, false);
+    expect($first->expires - time())->toBeBetween(599, 600);
+    expect($tickets->read($request, $context, $first->ticket)->source->value)->toBe('4HHB');
+    expect(fn () => $tickets->read(viewerRequest(), $context, $first->ticket))->toThrow(MoleculeException::class, 'inaccessible');
+    expect(fn () => $tickets->read($request, new ResolutionContext(scope: 'tenant-b'), $first->ticket))->toThrow(MoleculeException::class, 'inaccessible');
+
+    $second = $tickets->rotate($request, $context, $instance, 1, MoleculeSource::pdb('6VXX'), true);
+    expect($second->generation)->toBe(2);
+    expect(fn () => $tickets->rotate($request, $context, $instance, 1, $source, true))->toThrow(MoleculeException::class, 'reload');
+    expect(fn () => $tickets->rotate($request, $context, $instance, 2, $source, true))->toThrow(MoleculeException::class, 'refresh-throttled');
+    expect(fn () => $tickets->read($request, $context, $first->ticket))->toThrow(MoleculeException::class, 'inaccessible');
+    expect($tickets->read($request, $context, $second->ticket)->source->value)->toBe('6VXX');
+});
+
+it('can renew an expired ticket while the current revision remains in cache', function () {
+    $tickets = app(StructureTickets::class);
+    $request = viewerRequest();
+    $context = new ResolutionContext;
+    $instance = Str::random(20);
+    $source = MoleculeSource::pdb('4HHB');
+    $grant = $tickets->rotate($request, $context, $instance, 0, $source, false);
+
+    $this->travel(11)->minutes();
+    expect(fn () => $tickets->read($request, $context, $grant->ticket))->toThrow(MoleculeException::class, 'inaccessible');
+    expect($tickets->rotate($request, $context, $instance, 1, $source, true)->generation)->toBe(2);
+    Cache::store('molecule-test')->forget('molecule:v4:instance:'.$instance);
+    expect(fn () => $tickets->rotate($request, $context, $instance, 2, $source, true))->toThrow(MoleculeException::class, 'reload');
+});
+
+it('denies reference delivery by default and checks policy on every GET', function (string $reference, string $format) {
+    $tickets = app(StructureTickets::class);
+    $request = viewerRequest();
+    $context = new ResolutionContext(new GenericUser(['id' => 1]), scope: 'lab');
+    $this->app->instance(ResolutionContext::class, $context);
+    $grant = $tickets->rotate($request, $context, Str::random(20), 0, MoleculeSource::reference($reference), false);
+    $controller = app(StructureController::class);
+
+    expect($controller($request, $grant->ticket)->getStatusCode())->toBe(404);
+    $resolver = new FixtureResolver;
+    $this->app->instance(MoleculeResolver::class, $resolver);
+
+    $response = $controller($request, $grant->ticket);
+    expect($response->getStatusCode())->toBe(200);
+    expect($response->headers->get('x-molecule-format'))->toBe($format);
+    expect($response->headers->get('cache-control'))->toBe('no-store, private');
+    expect($controller($request, $grant->ticket)->getStatusCode())->toBe(200);
+    expect($resolver->loads)->toBe(2);
+
+    $resolver->allowed = false;
+    $rejected = $controller($request, $grant->ticket);
+    expect($rejected->getStatusCode())->toBe(404);
+    expect($rejected->getContent())->toBe('');
+    expect($resolver->loads)->toBe(2);
+
+    $request->headers->set('Sec-Fetch-Site', 'same-site');
+    expect($controller($request, $grant->ticket)->getStatusCode())->toBe(404);
+})->with([['ref-sdf', 'sdf'], ['ref-pdb', 'pdb']]);
+
+it('retains the source policy when the actor logs out', function () {
+    $tickets = app(StructureTickets::class);
+    $request = viewerRequest();
+    $context = new ResolutionContext(new GenericUser(['id' => 1]));
+    $grant = $tickets->rotate($request, $context, Str::random(20), 0, MoleculeSource::pdb('4HHB'), false);
+    expect(fn () => $tickets->read($request, new ResolutionContext, $grant->ticket))->toThrow(MoleculeException::class, 'inaccessible');
+    $request->session()->regenerate();
+    expect(fn () => $tickets->read($request, $context, $grant->ticket))->toThrow(MoleculeException::class, 'inaccessible');
+});
+
+it('keeps structure ticket rotation independent of the lookup cache', function () {
+    config()->set('livewire-molecule.cache.enabled', false);
+    $tickets = app(StructureTickets::class);
+    $request = viewerRequest();
+    $context = new ResolutionContext;
+    $grant = $tickets->rotate($request, $context, Str::random(20), 0, MoleculeSource::pdb('4HHB'), false);
+    expect($tickets->read($request, $context, $grant->ticket)->generation)->toBe(1);
+});
+
+it('stages deferred props only for their owning session and clears them on mount', function () {
+    $tickets = app(StructureTickets::class);
+    $request = viewerRequest();
+    $instance = Str::random(20);
+    $tickets->stageDeferred($request, $instance, ['pdb' => '4HHB'], true);
+    $tickets->stageDeferred(viewerRequest(), $instance, ['pdb' => 'FOREIGN'], false);
+    expect($tickets->deferred($request, $instance)->props)->toBe(['pdb' => '4HHB']);
+    $tickets->stageDeferred($request, $instance, ['pdb' => '6VXX'], false);
+    expect($tickets->deferred($request, $instance)->props)->toBe(['pdb' => '6VXX']);
+    expect($tickets->deferred(viewerRequest(), $instance))->toBeNull();
+    $tickets->rotate($request, new ResolutionContext, $instance, 0, MoleculeSource::pdb('6VXX'), false);
+    expect($tickets->deferred($request, $instance))->toBeNull();
+});
+
+it('rejects malformed cache records and old object records safely', function () {
+    $cache = Cache::store('molecule-test');
+    $tickets = app(StructureTickets::class);
+    $request = viewerRequest();
+    $context = new ResolutionContext;
+    $instance = Str::random(20);
+    $source = MoleculeSource::pdb('4HHB');
+    $grant = $tickets->rotate($request, $context, $instance, 0, $source, false);
+    $ticketKey = 'molecule:v4:ticket:'.$grant->ticket;
+    $instanceKey = 'molecule:v4:instance:'.$instance;
+
+    $original = $cache->get($ticketKey);
+    $cache->put($ticketKey, [...$original, 'source' => ['kind' => 'pdb', 'value' => []]], 600);
+    expect(fn () => $tickets->read($request, $context, $grant->ticket))->toThrow(MoleculeException::class, 'inaccessible');
+    $cache->put($ticketKey, $grant, 600);
+    expect(fn () => $tickets->read($request, $context, $grant->ticket))->toThrow(MoleculeException::class, 'inaccessible');
+    $cache->put($ticketKey, $original, 600);
+
+    $revision = $cache->get($instanceKey);
+    $cache->put($instanceKey, [...$revision, 'generation' => '1'], 600);
+    expect(fn () => $tickets->read($request, $context, $grant->ticket))->toThrow(MoleculeException::class, 'inaccessible');
+    expect(fn () => $tickets->rotate($request, $context, $instance, 1, $source, true))->toThrow(MoleculeException::class, 'reload');
+    $cache->put($instanceKey.':pending', ['session' => $revision['session'], 'props' => ['pdb' => ['4HHB']]], 600);
+    expect($tickets->deferred($request, $instance))->toBeNull();
+});
+
+it('uses the application ticket store and package asset routes for null and empty defaults', function (?string $value) {
+    config()->set('cache.default', 'molecule-test');
+    config()->set('livewire-molecule.tickets.store', $value);
+    config()->set('livewire-molecule.assets_path', $value);
+    $request = viewerRequest();
+    $context = new ResolutionContext;
+    $tickets = app(StructureTickets::class);
+    $grant = $tickets->rotate($request, $context, Str::random(20), 0, MoleculeSource::pdb('4HHB'), false);
+    expect($tickets->read($request, $context, $grant->ticket)->source->value)->toBe('4HHB');
+    expect(ViewerAssets::url('molecule-viewer.js'))->toStartWith('/_molecule/assets/molecule-viewer.js?v=');
+    expect(array_values(ViewerAssets::publishPaths())[0])->toStartWith(public_path('vendor/livewire-molecule/'));
+})->with([null, '']);
+
+it('uses fixed origins and encodes accepted identifiers', function (MoleculeSource $source, string $url, string $body, MoleculeFormat $format) {
+    Http::fake([$url => Http::response($body)]);
+    $result = app(MoleculeResolver::class)->resolve($source, new ResolutionContext);
+    expect($result->text)->toBe($body)->and($result->format)->toBe($format);
+    Http::assertSent(fn (UpstreamRequest $request) => $request->url() === $url);
 })->with([
-    ['C/C=C/C', 'C/C%3DC/C'],
-    ['F/C=C\\F', 'F/C%3DC%5CF'],
-    ['C#C.[Na+]', 'C%23C.%5BNa%2B%5D'],
-    ['C%12CCCCC%12', 'C%2512CCCCC%2512'],
+    fn () => [MoleculeSource::pdb('1A?#'), 'https://files.rcsb.org/download/1A%3F%23.pdb', BrowserStructures::pdb('4HHB'), MoleculeFormat::Pdb],
+    fn () => [MoleculeSource::pubchemCid('2244'), 'https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/cid/2244/SDF?record_type=3d', BrowserStructures::sdf(), MoleculeFormat::Sdf],
+    fn () => [MoleculeSource::smiles('C/C=C/C#N'), 'https://cactus.nci.nih.gov/chemical/structure/C/C%3DC/C%23N/sdf', BrowserStructures::sdf(), MoleculeFormat::Sdf],
+    fn () => [MoleculeSource::inchi('InChI=1S/C2H6O/c1-2-3/h3H,2H2,1H3'), 'https://cactus.nci.nih.gov/chemical/structure/InChI%3D1S/C2H6O/c1-2-3/h3H%2C2H2%2C1H3/sdf', BrowserStructures::sdf(), MoleculeFormat::Sdf],
 ]);
+
+it('uses 2d PubChem data when the 3d conformer is missing', function () {
+    Http::fake(['https://pubchem.ncbi.nlm.nih.gov/*' => Http::sequence()->push('', 404)->push(BrowserStructures::sdf())]);
+    $result = app(MoleculeResolver::class)->resolve(MoleculeSource::pubchemCid('2244'), new ResolutionContext);
+    expect($result->format)->toBe(MoleculeFormat::Sdf);
+    Http::assertSentCount(2);
+    Http::assertSent(fn (UpstreamRequest $request) => str_ends_with($request->url(), '/2244/SDF'));
+});
+
+it('rejects invalid CACTUS path segments locally', function (string $source) {
+    Http::fake();
+    expect(fn () => app(MoleculeResolver::class)->resolve(MoleculeSource::smiles($source), new ResolutionContext))
+        ->toThrow(MoleculeException::class, 'invalid-source');
+    Http::assertNothingSent();
+})->with(['C//C', 'C/../C', './C', 'C/']);
+
+it('caches eligible failures for 30 seconds and retains successful results', function () {
+    Http::fake(['https://files.rcsb.org/*' => Http::sequence()->push('', 404)->push(BrowserStructures::pdb('4HHB'))]);
+    $resolver = app(MoleculeResolver::class);
+    $context = new ResolutionContext;
+    $source = MoleculeSource::pdb('4HHB');
+    expect(fn () => $resolver->resolve($source, $context))->toThrow(MoleculeException::class, 'upstream');
+    expect(fn () => $resolver->resolve($source, $context))->toThrow(MoleculeException::class, 'upstream');
+    Http::assertSentCount(1);
+
+    $this->travel(31)->seconds();
+    expect($resolver->resolve($source, $context)->text)->toBe(BrowserStructures::pdb('4HHB'));
+    expect($resolver->resolve($source, $context)->text)->toBe(BrowserStructures::pdb('4HHB'));
+    Http::assertSentCount(2);
+});
+
+it('recovers from a cached connection failure', function () {
+    $fails = true;
+    Http::fake(['https://files.rcsb.org/*' => function () use (&$fails) {
+        if ($fails) {
+            throw new ConnectionException('fixture connection failure');
+        }
+
+        return Http::response(BrowserStructures::pdb('4HHB'));
+    }]);
+    $resolver = app(MoleculeResolver::class);
+    $source = MoleculeSource::pdb('4HHB');
+    expect(fn () => $resolver->resolve($source, new ResolutionContext))->toThrow(MoleculeException::class, 'upstream-timeout');
+    $fails = false;
+    expect(fn () => $resolver->resolve($source, new ResolutionContext))->toThrow(MoleculeException::class, 'upstream-timeout');
+    $this->travel(31)->seconds();
+    expect($resolver->resolve($source, new ResolutionContext)->format)->toBe(MoleculeFormat::Pdb);
+});
+
+it('does not reuse lookup results when caching is disabled', function () {
+    config()->set('livewire-molecule.cache.enabled', false);
+    Http::fake(['https://files.rcsb.org/*' => Http::response(BrowserStructures::pdb('4HHB'))]);
+    $resolver = app(MoleculeResolver::class);
+    $resolver->resolve(MoleculeSource::pdb('4HHB'), new ResolutionContext);
+    $resolver->resolve(MoleculeSource::pdb('4HHB'), new ResolutionContext);
+    Http::assertSentCount(2);
+});
+
+it('uses the configured result cache TTL and prefix', function () {
+    config()->set('livewire-molecule.cache.ttl', 5);
+    config()->set('livewire-molecule.cache.prefix', 'laboratory:');
+    Http::fake(['https://files.rcsb.org/*' => Http::response(BrowserStructures::pdb('4HHB'))]);
+    $source = MoleculeSource::pdb('4HHB');
+    $resolver = app(MoleculeResolver::class);
+    $resolver->resolve($source, new ResolutionContext);
+    expect(Cache::get('laboratory:v4:'.hash('sha256', serialize([MoleculeResolver::class, 'pdb', '4HHB', 'public']))))->toBe(BrowserStructures::pdb('4HHB'));
+    $this->travel(6)->seconds();
+    $resolver->resolve($source, new ResolutionContext);
+    Http::assertSentCount(2);
+});
+
+it('rejects HTML, wrong format, and invalid encoding from upstream', function (string $body) {
+    Http::fake(['https://files.rcsb.org/*' => Http::response($body)]);
+    expect(fn () => app(MoleculeResolver::class)->resolve(MoleculeSource::pdb('4HHB'), new ResolutionContext))
+        ->toThrow(MoleculeException::class, 'invalid-format');
+})->with([
+    '<html>maintenance</html>',
+    fn () => "<!DOCTYPE html>\n".BrowserStructures::pdb('4HHB'),
+    fn () => BrowserStructures::sdf(),
+    fn () => BrowserStructures::pdb('4HHB')."\xff",
+]);
+
+it('retains V3000 and CRLF support', function () {
+    $sdf = implode("\r\n", [
+        'V3000 sample', 'Workbench', '', '  0  0  0     0  0            999 V3000',
+        'M  V30 BEGIN CTAB', 'M  V30 COUNTS 1 0 0 0 0', 'M  V30 BEGIN ATOM',
+        'M  V30 1 C 0 0 0 0', 'M  V30 END ATOM', 'M  V30 END CTAB', 'M  END', '$$$$',
+    ]);
+    expect(app(MoleculeResolver::class)->resolve(MoleculeSource::sdf($sdf), new ResolutionContext)->text)->toBe($sdf);
+});
+
+it('accepts the decoded cap and rejects a larger body regardless of Content-Length', function (int $delta) {
+    $pdb = BrowserStructures::pdb('4HHB');
+    $text = $pdb.str_repeat(' ', MoleculeResolver::MAX_STRUCTURE_BYTES - strlen($pdb) + $delta);
+    Http::fake(['https://files.rcsb.org/*' => Http::response($text, 200, ['Content-Length' => '30'])]);
+    $resolve = fn () => app(MoleculeResolver::class)->resolve(MoleculeSource::pdb('4HHB'), new ResolutionContext);
+    if ($delta > 0) {
+        expect($resolve)->toThrow(MoleculeException::class, 'oversize');
+    } else {
+        expect(strlen($resolve()->text))->toBe(MoleculeResolver::MAX_STRUCTURE_BYTES);
+    }
+})->with([0, 1]);
+
+it('accepts validated custom results through the PHP resolver', function () {
+    app()->bind(MoleculeResolver::class, FixtureResolver::class);
+    $molecule = app(MoleculeResolver::class)->resolve(MoleculeSource::pdb('4HHB'), new ResolutionContext);
+    expect($molecule->text)->toBe(BrowserStructures::pdb('4HHB'));
+    Http::assertNothingSent();
+});
+
+it('serves only the digested package assets and can publish the same bytes', function (string $file, string $type) {
+    $digest = hash_file('sha256', __DIR__.'/../../resources/assets/'.$file);
+    $this->get(ViewerAssets::url($file))->assertOk()
+        ->assertHeader('Content-Type', $type)
+        ->assertHeader('X-Content-Type-Options', 'nosniff')
+        ->assertContent(file_get_contents(__DIR__.'/../../resources/assets/'.$file));
+    $this->get('/_molecule/assets/'.$file.'?v=unknown')->assertNotFound();
+    config()->set('livewire-molecule.assets_path', 'vendor/molecule');
+    expect(ViewerAssets::url($file))->toContain('/vendor/molecule/molecule-viewer.'.$digest);
+})->with([
+    ['molecule-viewer.js', 'application/javascript; charset=UTF-8'],
+    ['molecule-viewer.css', 'text/css; charset=UTF-8'],
+]);
+
+it('keeps integrity opt-in for the pin and custom URLs', function () {
+    expect(ViewerAssets::integrity())->toBeNull();
+    config()->set('livewire-molecule.script_integrity', ViewerAssets::DEFAULT_INTEGRITY);
+    expect(ViewerAssets::integrity())->toBe(ViewerAssets::DEFAULT_INTEGRITY);
+    config()->set('livewire-molecule.script_url', 'https://example.test/3Dmol.js');
+    config()->set('livewire-molecule.script_integrity', null);
+    expect(ViewerAssets::integrity())->toBeNull();
+    config()->set('livewire-molecule.script_integrity', 'sha384-custom');
+    expect(ViewerAssets::integrity())->toBe('sha384-custom');
+    config()->set('livewire-molecule.script_url', null);
+    Livewire::test(Molecule::class)->assertStatus(200);
+});
 
 it('sets default mode to interactive', function () {
     Livewire::test(Molecule::class)
@@ -220,527 +551,4 @@ it('accepts model and style options', function () {
     ])
         ->assertSet('modelOptions', ['keepH' => true])
         ->assertSet('styleOptions', ['stick' => ['radius' => 0.2]]);
-});
-
-it('caches external lookups when enabled', function () {
-    Cache::flush();
-    config()->set('livewire-molecule.cache.enabled', true);
-
-    Http::fake([
-        'https://files.rcsb.org/download/*' => Http::response(pdbStructure('pdb data')),
-    ]);
-
-    Livewire::test(Molecule::class, ['pdb' => '1CRN'])
-        ->assertSet('moleculeData', pdbStructure('pdb data'));
-
-    Http::assertSentCount(1);
-
-    Livewire::test(Molecule::class, ['pdb' => '1CRN'])
-        ->assertSet('moleculeData', pdbStructure('pdb data'));
-
-    Http::assertSentCount(1);
-});
-
-it('does not cache external lookups when disabled', function () {
-    Cache::flush();
-    config()->set('livewire-molecule.cache.enabled', false);
-
-    Http::fake([
-        'https://files.rcsb.org/download/*' => Http::response(pdbStructure('pdb data')),
-    ]);
-
-    Livewire::test(Molecule::class, ['pdb' => '1CRN'])
-        ->assertSet('moleculeData', pdbStructure('pdb data'));
-
-    Livewire::test(Molecule::class, ['pdb' => '1CRN'])
-        ->assertSet('moleculeData', pdbStructure('pdb data'));
-
-    Http::assertSentCount(2);
-});
-
-it('uses a custom cache prefix', function () {
-    Cache::flush();
-    config()->set('livewire-molecule.cache.enabled', true);
-    config()->set('livewire-molecule.cache.prefix', 'custom_molecule_');
-
-    Http::fake([
-        'https://files.rcsb.org/download/*' => Http::response(pdbStructure('pdb data')),
-    ]);
-
-    Livewire::test(Molecule::class, ['pdb' => '1CRN'])
-        ->assertSet('moleculeData', pdbStructure('pdb data'));
-
-    $expectedKey = 'custom_molecule_pdb:'.sha1('1CRN');
-
-    expect(Cache::has($expectedKey))->toBeTrue()
-        ->and(Cache::has('molecule_pdb:'.sha1('1CRN')))->toBeFalse();
-
-    Livewire::test(Molecule::class, ['pdb' => '1CRN'])
-        ->assertSet('moleculeData', pdbStructure('pdb data'));
-
-    Http::assertSentCount(1);
-});
-
-it('expires cached lookups after the configured ttl', function () {
-    Cache::flush();
-    config()->set('livewire-molecule.cache.enabled', true);
-    config()->set('livewire-molecule.cache.ttl', 60);
-
-    Http::fake([
-        'https://files.rcsb.org/download/*' => Http::sequence()
-            ->push(pdbStructure('pdb v1'))
-            ->push(pdbStructure('pdb v2')),
-    ]);
-
-    Livewire::test(Molecule::class, ['pdb' => '1CRN'])
-        ->assertSet('moleculeData', pdbStructure('pdb v1'));
-
-    $this->travel(59)->seconds();
-
-    Livewire::test(Molecule::class, ['pdb' => '1CRN'])
-        ->assertSet('moleculeData', pdbStructure('pdb v1'));
-
-    Http::assertSentCount(1);
-
-    $this->travel(2)->seconds();
-
-    Livewire::test(Molecule::class, ['pdb' => '1CRN'])
-        ->assertSet('moleculeData', pdbStructure('pdb v2'));
-
-    Http::assertSentCount(2);
-
-    $this->travelBack();
-});
-
-it('handles failed external responses without exposing response details', function (string $prop, string $value, int $code, string $body) {
-    Http::fake(fn () => Http::response($body, $code));
-
-    Livewire::test(Molecule::class, [$prop => $value])
-        ->assertSet('moleculeData', null)
-        ->assertSet('error', 'Unable to load the molecule structure.')
-        ->assertDontSee('upstream response details');
-
-    Http::assertSentCount(1);
-})->with([
-    'PDB server error' => ['pdb', '1CRN', 500, 'upstream response details'],
-    'PDB empty response' => ['pdb', '1CRN', 200, ''],
-    'PubChem server error' => ['pubchemCid', '2244', 500, 'upstream response details'],
-    'PubChem empty response' => ['pubchemCid', '2244', 200, ''],
-    'SMILES empty response' => ['smiles', 'CCO', 200, ''],
-    'InChI server error' => ['inchi', 'InChI=1S/C2H6O/c1-2-3/h3H,2H2,1H3', 500, 'upstream response details'],
-    'InChI empty response' => ['inchi', 'InChI=1S/C2H6O/c1-2-3/h3H,2H2,1H3', 200, ''],
-]);
-
-it('uses the final status of the pubchem fallback', function () {
-    Http::fake([
-        'https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/cid/2244/SDF?record_type=3d' => Http::response('Not found', 404),
-        'https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/cid/2244/SDF' => Http::response('Unavailable', 500),
-    ]);
-
-    Livewire::test(Molecule::class, ['pubchemCid' => '2244'])
-        ->assertSet('moleculeData', null)
-        ->assertSet('error', 'Unable to load the molecule structure.');
-
-    Http::assertSentCount(2);
-});
-
-it('reports connection failures and caches them briefly', function () {
-    $attempts = 0;
-    Http::fake(function () use (&$attempts): void {
-        $attempts++;
-        throw new ConnectionException('Private connection details');
-    });
-
-    $component = Livewire::test(Molecule::class, ['smiles' => 'CCO'])
-        ->assertSet('moleculeData', null)
-        ->assertSet('error', 'Unable to load the molecule structure.')
-        ->assertDontSee('Private connection details');
-
-    $component->call('refresh')->assertSet('moleculeData', null);
-    expect($attempts)->toBe(1);
-
-    $this->travel(31)->seconds();
-    $component->call('refresh')->assertSet('moleculeData', null);
-    expect($attempts)->toBe(2);
-    $this->travelBack();
-});
-
-it('uses a shorter connection timeout without increasing the configured request timeout', function (int $timeout, int $connectTimeout) {
-    config()->set('livewire-molecule.timeout', $timeout);
-    Http::fake(function (Request $request, array $options) use ($timeout, $connectTimeout) {
-        expect($options['timeout'])->toBe($timeout)
-            ->and($options['connect_timeout'])->toBe($connectTimeout);
-
-        return Http::response(sdfStructure());
-    });
-
-    Livewire::test(Molecule::class, ['pubchemCid' => '2244'])->assertSet('error', null);
-    Http::assertSentCount(1);
-})->with([[10, 3], [1, 1]]);
-
-it('briefly caches malformed upstream structures and replaces them after expiry', function () {
-    $url = 'https://files.rcsb.org/download/1CRN.pdb';
-    $cacheKey = 'molecule_pdb:'.sha1('1CRN');
-    Cache::put($cacheKey, '<html>Old outage page</html>', 86400);
-    Http::fake([$url => Http::sequence()->push('<html>Maintenance</html>')->push(pdbStructure())]);
-
-    Livewire::test(Molecule::class, ['pdb' => '1CRN'])
-        ->assertSet('moleculeData', null)
-        ->assertSet('error', 'Unable to load the molecule structure.');
-
-    expect(Cache::get($cacheKey))->toBe('<html>Old outage page</html>');
-    $this->travel(29)->seconds();
-    Livewire::test(Molecule::class, ['pdb' => '1CRN'])->assertSet('moleculeData', null);
-    Http::assertSentCount(1);
-
-    $this->travel(2)->seconds();
-    Livewire::test(Molecule::class, ['pdb' => '1CRN'])->assertSet('moleculeData', pdbStructure());
-    Http::assertSentCount(2);
-    expect(Cache::get($cacheKey))->toBe(pdbStructure());
-    $this->travelBack();
-});
-
-it('does not positively cache mismatched, incomplete, invalid UTF-8 or oversized structure bodies', function (string $body) {
-    Http::fake(fn () => Http::response($body));
-    $cacheKey = 'molecule_smiles:'.sha1('CCO');
-
-    Livewire::test(Molecule::class, ['smiles' => 'CCO'])
-        ->assertSet('moleculeData', null)
-        ->assertSet('error', 'Unable to load the molecule structure.');
-
-    expect(Cache::has($cacheKey))->toBeFalse();
-})->with([
-    'PDB instead of SDF' => fn () => pdbStructure(),
-    'missing molfile terminator' => fn () => str_replace('M  END', '', sdfStructure()),
-    'invalid UTF-8' => fn () => sdfStructure()."\xff",
-    'oversized' => fn () => sdfStructure().str_repeat(' ', 16 * 1024 * 1024),
-]);
-
-it('accepts a V3000 SDF with CRLF line endings', function () {
-    $body = <<<'SDF'
-        Carbon monoxide
-          Workbench
-
-          0  0  0  0  0  0            999 V3000
-        M  V30 BEGIN CTAB
-        M  V30 COUNTS 2 1 0 0 0
-        M  V30 BEGIN ATOM
-        M  V30 1 C 0 0 0 0 CHG=-1
-        M  V30 2 O 1.128 0 0 0 CHG=1
-        M  V30 END ATOM
-        M  V30 BEGIN BOND
-        M  V30 1 3 1 2
-        M  V30 END BOND
-        M  V30 END CTAB
-        M  END
-        $$$$
-        SDF;
-    $body = str_replace("\n", "\r\n", $body);
-    Http::fake(fn () => Http::response($body));
-
-    Livewire::test(Molecule::class, ['smiles' => '[C-]#[O+]'])
-        ->assertSet('moleculeData', $body)
-        ->assertSet('error', null);
-});
-
-it('briefly caches a missing external structure by source', function () {
-    Http::fake([
-        'https://files.rcsb.org/download/1CRN.pdb' => Http::sequence()->push('', 404)->push(pdbStructure()),
-        'https://files.rcsb.org/download/4HHB.pdb' => Http::response(pdbStructure('4HHB')),
-    ]);
-
-    Livewire::test(Molecule::class, ['pdb' => '1CRN'])->assertSet('moleculeData', null);
-    Livewire::test(Molecule::class, ['pdb' => '1CRN'])->assertSet('moleculeData', null);
-    Livewire::test(Molecule::class, ['pdb' => '4HHB'])->assertSet('moleculeData', pdbStructure('4HHB'));
-    Http::assertSentCount(2);
-
-    $this->travel(31)->seconds();
-    Livewire::test(Molecule::class, ['pdb' => '1CRN'])->assertSet('moleculeData', pdbStructure());
-    Http::assertSentCount(3);
-    $this->travelBack();
-});
-
-it('does not cache external failures when caching is disabled', function () {
-    config()->set('livewire-molecule.cache.enabled', false);
-    Http::fake(['https://files.rcsb.org/download/1CRN.pdb' => Http::sequence()->push('', 503)->push(pdbStructure())]);
-
-    Livewire::test(Molecule::class, ['pdb' => '1CRN'])
-        ->assertSet('error', 'Unable to load the molecule structure.')
-        ->call('refresh')
-        ->assertSet('error', null)
-        ->assertSet('moleculeData', pdbStructure());
-
-    Http::assertSentCount(2);
-});
-
-it('handles invalid UTF-8 in inline SDF and recovers when its parent supplies valid text', function () {
-    Http::fake();
-
-    $component = Livewire::test(Molecule::class, ['sdf' => "Invalid \xff"])
-        ->assertSet('moleculeData', null)
-        ->assertSet('error', 'The supplied SDF must be valid UTF-8 text.');
-
-    SupportReactiveProps::$pendingChildParams[$component->id()] = ['sdf' => sdfStructure()];
-
-    $component->call('$refresh')
-        ->assertSet('moleculeData', sdfStructure())
-        ->assertSet('error', null);
-
-    SupportReactiveProps::$pendingChildParams[$component->id()] = ['sdf' => "Invalid \xff"];
-
-    $component->call('$refresh')
-        ->assertSet('moleculeData', null)
-        ->assertSet('error', 'The supplied SDF must be valid UTF-8 text.');
-
-    Http::assertNothingSent();
-});
-
-it('accepts rotating mode', function () {
-    Livewire::test(Molecule::class, [
-        'sdf' => 'mock data',
-        'mode' => 'rotating',
-    ])
-        ->assertSet('mode', 'rotating');
-});
-
-it('accepts static mode', function () {
-    Livewire::test(Molecule::class, [
-        'sdf' => 'mock data',
-        'mode' => 'static',
-    ])
-        ->assertSet('mode', 'static');
-});
-
-it('renders interactive mode by default', function () {
-    Livewire::test(Molecule::class, [
-        'sdf' => 'mock data',
-    ])
-        ->assertSet('mode', 'interactive');
-});
-
-it('requests 3d coordinates from pubchem by default', function () {
-    Cache::flush();
-
-    Http::fake([
-        'https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/cid/2244/SDF?record_type=3d' => Http::response(sdfStructure('pubchem 3d data')),
-    ]);
-
-    Livewire::test(Molecule::class, ['pubchemCid' => '2244'])
-        ->assertSet('moleculeData', sdfStructure('pubchem 3d data'))
-        ->assertSet('moleculeFormat', 'sdf')
-        ->assertSet('error', null);
-
-    Http::assertSent(fn (Request $request): bool => $request->url() === 'https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/cid/2244/SDF?record_type=3d');
-});
-
-it('falls back to 2d sdf when pubchem has no 3d conformer', function () {
-    Cache::flush();
-
-    Http::fake([
-        'https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/cid/2244/SDF?record_type=3d' => Http::response('Not found', 404),
-        'https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/cid/2244/SDF' => Http::response(sdfStructure('pubchem 2d data')),
-    ]);
-
-    Livewire::test(Molecule::class, ['pubchemCid' => '2244'])
-        ->assertSet('moleculeData', sdfStructure('pubchem 2d data'))
-        ->assertSet('moleculeFormat', 'sdf')
-        ->assertSet('error', null);
-
-    Http::assertSentCount(2);
-});
-
-it('url encodes pdb and pubchem identifiers', function () {
-    Cache::flush();
-
-    Http::fake([
-        'https://files.rcsb.org/download/*' => Http::response(pdbStructure('pdb data')),
-        'https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/cid/*' => Http::response(sdfStructure('pubchem data')),
-    ]);
-
-    Livewire::test(Molecule::class, ['pdb' => '1C RN/test'])
-        ->assertSet('moleculeData', pdbStructure('pdb data'));
-
-    Livewire::test(Molecule::class, ['pubchemCid' => '22 44/test'])
-        ->assertSet('moleculeData', sdfStructure('pubchem data'));
-
-    Http::assertSent(fn (Request $request): bool => str_contains($request->url(), 'download/1C%20RN%2Ftest.pdb'));
-    Http::assertSent(fn (Request $request): bool => str_contains($request->url(), 'cid/22%2044%2Ftest/SDF'));
-});
-
-it('does not re-fetch molecule data when only display options change', function () {
-    Cache::flush();
-    config()->set('livewire-molecule.cache.enabled', false);
-
-    Http::fake([
-        'https://cactus.nci.nih.gov/chemical/structure/CCO/sdf' => Http::response(sdfStructure('ethanol sdf')),
-    ]);
-
-    $component = Livewire::test(Molecule::class, ['smiles' => 'CCO'])
-        ->assertSet('moleculeData', sdfStructure('ethanol sdf'));
-
-    SupportReactiveProps::$pendingChildParams[$component->id()] = [
-        'smiles' => 'CCO',
-        'mode' => 'rotating',
-        'style' => 'sphere',
-        'width' => '100%',
-        'height' => '400px',
-    ];
-
-    $component->call('$refresh')
-        ->assertSet('mode', 'rotating')
-        ->assertSet('style', 'sphere')
-        ->assertSet('moleculeData', sdfStructure('ethanol sdf'));
-
-    Http::assertSentCount(1);
-});
-
-it('reacts to parent reactive prop updates and recovers from errors', function () {
-    Cache::flush();
-
-    Http::fake([
-        'https://cactus.nci.nih.gov/chemical/structure/INVALID/sdf' => Http::response('bad smiles', 500),
-        'https://cactus.nci.nih.gov/chemical/structure/CCO/sdf' => Http::response(sdfStructure('ethanol sdf')),
-        'https://cactus.nci.nih.gov/chemical/structure/c1ccccc1/sdf' => Http::response(sdfStructure('benzene sdf')),
-    ]);
-
-    $component = Livewire::test(Molecule::class, ['smiles' => 'INVALID'])
-        ->assertSet('moleculeData', null)
-        ->assertSet('error', 'Unable to load the molecule structure.');
-
-    // Parent passes ONLY :smiles — omitted display props safely fall back to defaults
-    SupportReactiveProps::$pendingChildParams[$component->id()] = [
-        'smiles' => 'CCO',
-    ];
-
-    $component->call('$refresh')
-        ->assertSet('error', null)
-        ->assertSet('moleculeData', sdfStructure('ethanol sdf'))
-        ->assertSee('width: 100%; height: 400px;', false);
-
-    SupportReactiveProps::$pendingChildParams[$component->id()] = [
-        'smiles' => 'c1ccccc1',
-        'mode' => 'rotating',
-        'style' => 'ball-and-stick',
-    ];
-
-    $component->call('$refresh')
-        ->assertSet('error', null)
-        ->assertSet('moleculeData', sdfStructure('benzene sdf'))
-        ->assertSet('mode', 'rotating')
-        ->assertSet('style', 'ball-and-stick');
-
-    Http::assertSentCount(3);
-});
-
-it('can manually refresh an approved source and spaces out subsequent resolutions', function () {
-    config()->set('livewire-molecule.cache.enabled', false);
-
-    Http::fake([
-        'https://files.rcsb.org/download/1CRN.pdb' => Http::sequence()
-            ->push(pdbStructure('initial'))
-            ->push(pdbStructure('refreshed'))
-            ->push(pdbStructure('later')),
-    ]);
-
-    $component = Livewire::test(Molecule::class, ['pdb' => '1CRN'])
-        ->assertSet('moleculeData', pdbStructure('initial'))
-        ->call('refresh')
-        ->assertSet('moleculeData', pdbStructure('refreshed'))
-        ->call('resolveMoleculeData')
-        ->assertSet('moleculeData', pdbStructure('refreshed'));
-
-    Http::assertSentCount(2);
-
-    $this->travel(3)->seconds();
-    $component->call('resolveMoleculeData')->assertSet('moleculeData', pdbStructure('later'));
-    Http::assertSentCount(3);
-    $this->travelBack();
-});
-
-it('keeps lookup behind the server-approved source when component methods run', function () {
-    config()->set('livewire-molecule.cache.enabled', false);
-    Http::fake(['https://cactus.nci.nih.gov/chemical/structure/*/sdf' => Http::response(sdfStructure())]);
-
-    $component = new Molecule;
-    $component->smiles = 'CCO';
-    $component->mount();
-    $component->smiles = 'CO';
-
-    $component->render();
-    $component->refresh();
-    $component->resolveMoleculeData();
-
-    expect($component->moleculeData)->toBe(sdfStructure());
-    Http::assertSentCount(1);
-});
-
-it('keeps protected fetch overrides and subclass hydrate hooks working', function () {
-    Http::fake();
-    $component = Livewire::test(CustomPdbMolecule::class, ['pdb' => '1CRN'])
-        ->assertSet('moleculeData', pdbStructure('1CRN'));
-
-    SupportReactiveProps::$pendingChildParams[$component->id()] = ['pdb' => '4HHB'];
-
-    $component->call('$refresh')->assertSet('moleculeData', pdbStructure('4HHB'));
-
-    Http::assertNothingSent();
-});
-
-it('uses the configured 3dmol script url', function () {
-    Livewire::flushState();
-
-    Route::get('/test-molecule-assets', fn () => Blade::render(
-        '<html><head>@livewireStyles</head><body><livewire:molecule sdf="mock data" />@livewireScripts</body></html>'
-    ));
-
-    Livewire::test(Molecule::class, ['sdf' => 'mock data'])
-        ->assertDontSee('x-init="init()"', false)
-        ->assertSee('wire:ignore', false);
-
-    Livewire::flushState();
-    config()->set('livewire-molecule.script_url', 'https://cdn.example.com/3Dmol-min.js');
-    $this->get('/test-molecule-assets')
-        ->assertOk()
-        ->assertSee('https://cdn.example.com/3Dmol-min.js', false);
-});
-
-it('pins the default 3dmol script to a versioned asset', function () {
-    Livewire::flushState();
-
-    Route::get('/test-molecule-default-asset', fn () => Blade::render(
-        '<html><head>@livewireStyles</head><body><livewire:molecule sdf="mock data" />@livewireScripts</body></html>'
-    ));
-
-    $this->get('/test-molecule-default-asset')
-        ->assertOk()
-        ->assertSee('https://cdn.jsdelivr.net/npm/3dmol@3.0.0/build/3Dmol-min.js', false)
-        ->assertDontSee('integrity=', false);
-});
-
-it('renders the configured 3dmol script integrity attribute', function () {
-    Livewire::flushState();
-
-    Route::get('/test-molecule-integrity', fn () => Blade::render(
-        '<html><head>@livewireStyles</head><body><livewire:molecule sdf="mock data" />@livewireScripts</body></html>'
-    ));
-
-    config()->set('livewire-molecule.script_integrity', 'sha384-test-integrity');
-
-    $this->get('/test-molecule-integrity')
-        ->assertOk()
-        ->assertSee('integrity="sha384-test-integrity"', false)
-        ->assertSee('crossorigin="anonymous"', false);
-});
-
-it('omits the 3dmol script tag when script_url is null', function () {
-    Livewire::flushState();
-
-    Route::get('/test-molecule-no-script', fn () => Blade::render(
-        '<html><head>@livewireStyles</head><body><livewire:molecule sdf="mock data" />@livewireScripts</body></html>'
-    ));
-
-    config()->set('livewire-molecule.script_url', null);
-    $this->get('/test-molecule-no-script')
-        ->assertOk()
-        ->assertDontSee('3Dmol-min.js', false);
 });
