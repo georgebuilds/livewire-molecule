@@ -268,6 +268,20 @@ it('keeps structure ticket rotation independent of the lookup cache', function (
     expect($tickets->read($request, $context, $grant->ticket)->generation)->toBe(1);
 });
 
+it('stages deferred props only for their owning session and clears them on mount', function () {
+    $tickets = app(StructureTickets::class);
+    $request = viewerRequest();
+    $instance = Str::random(20);
+    $tickets->stageDeferred($request, $instance, ['pdb' => '4HHB'], true);
+    $tickets->stageDeferred(viewerRequest(), $instance, ['pdb' => 'FOREIGN'], false);
+    expect($tickets->deferred($request, $instance)->props)->toBe(['pdb' => '4HHB']);
+    $tickets->stageDeferred($request, $instance, ['pdb' => '6VXX'], false);
+    expect($tickets->deferred($request, $instance)->props)->toBe(['pdb' => '6VXX']);
+    expect($tickets->deferred(viewerRequest(), $instance))->toBeNull();
+    $tickets->rotate($request, new ResolutionContext, $instance, 0, MoleculeSource::pdb('6VXX'), false);
+    expect($tickets->deferred($request, $instance))->toBeNull();
+});
+
 it('uses fixed origins and encodes accepted identifiers', function (MoleculeSource $source, string $url, string $body, MoleculeFormat $format) {
     Http::fake([$url => Http::response($body)]);
     $result = app(MoleculeResolver::class)->resolve($source, new ResolutionContext);

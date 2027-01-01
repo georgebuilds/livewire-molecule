@@ -7,7 +7,9 @@ use Illuminate\Http\Request;
 use Livewire\Component;
 use Livewire\Features\SupportNestingComponents\SupportNestingComponents;
 use Livewire\Features\SupportReactiveProps\SupportReactiveProps;
+use Livewire\Mechanisms\DataStore;
 
+use function Livewire\after;
 use function Livewire\before;
 use function Livewire\on;
 
@@ -35,9 +37,7 @@ final readonly class DeferredViewerProps
         // props from the real server render before the isolated resume request.
         on('render.placeholder', static function (Component $component, mixed $view, array $params): void {
             if ($component instanceof Molecule) {
-                /** @var string $id */
-                $id = $component->getId();
-                self::stage($id, $params, initial: true);
+                app(DataStore::class)->set($component, 'moleculeDeferredMount', $params);
             }
         });
 
@@ -45,7 +45,25 @@ final readonly class DeferredViewerProps
             if ($name === 'molecule' && $parent instanceof Component && SupportNestingComponents::hasPreviouslyRenderedChild($parent, $key)) {
                 /** @var array{string, string} $child */
                 $child = SupportNestingComponents::getPreviouslyRenderedChild($parent, $key);
-                self::stage($child[1], $params, initial: false);
+                app(DataStore::class)->push($parent, 'moleculeDeferredChildren', $params, $child[1]);
+            }
+        });
+
+        // Persist parent props only after Livewire has checked its own reactive
+        // fields. A render followed by a rejected update cannot change a grant's source.
+        after('dehydrate', static function (Component $component): void {
+            $store = app(DataStore::class);
+            $mount = $store->get($component, 'moleculeDeferredMount');
+            if (is_array($mount)) {
+                /** @var string $id */
+                $id = $component->getId();
+                self::stage($id, $mount, initial: true);
+            }
+
+            /** @var array<string, array<array-key, mixed>> $children */
+            $children = $store->get($component, 'moleculeDeferredChildren', []);
+            foreach ($children as $id => $params) {
+                self::stage($id, $params, initial: false);
             }
         });
 
