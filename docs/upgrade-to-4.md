@@ -10,7 +10,7 @@ composer require "georgebuilds/livewire-molecule:^4.0"
 
 Identifier and reference viewers need a Laravel `web` session and a persistent cache store with atomic locks. By default, grants use the application's default cache store. Set `livewire-molecule.tickets.store` to a separate store if needed. Use shared session and cache storage across workers or servers. Configure the database cache tables if using Laravel's database cache. See [deployment and policy](viewer-deployment.md) for the app's guard, tenant and asset settings.
 
-If you published `config/livewire-molecule.php`, compare it with the candidate's [defaults](../config/livewire-molecule.php). Merge new keys and review the pinned 3Dmol.js URL and any existing integrity hash together. Rebuild Laravel's config, route and view caches as part of the normal deployment.
+If you published `config/livewire-molecule.php`, compare it with the [defaults](../config/livewire-molecule.php). Integrity remains opt-in for the pinned 3Dmol.js CDN URL and custom URLs. Keep an explicit `script_integrity` hash only when it matches the configured script bytes. See the [SRI example](../README.md#self-hosting--content-security-policy-csp) for the default URL. For a self-bundled global, keep `script_url` set to `null`. Rebuild Laravel's config, route and view caches as part of the normal deployment.
 
 ## Replace a published Blade view
 

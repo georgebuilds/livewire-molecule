@@ -260,7 +260,6 @@ return [
 
     // Optional Subresource Integrity hash for script_url; rendered when set
     'script_integrity' => null,
-    'pinned_script_integrity' => false,
 
     // Set a path under public/ to serve statically published assets
     'assets_path' => '',
@@ -294,7 +293,7 @@ For extra supply-chain protection, set `script_integrity` to a Subresource Integ
 'script_integrity' => 'sha384-im1q6KeE/I9CzisqKyDaaKEOraUbZkj2RCRtmq8lpMuZJTjPhLB1xXd8ZzMhxX3R',
 ```
 
-Set `pinned_script_integrity` to `true` to use the matching hash for the exact default URL when no explicit hash is set. Clear or replace an explicit hash when switching to different bytes. Cross-origin SRI requires CORS from the serving host.
+Integrity is opt-in for both the default CDN and custom script URLs. Clear or replace an explicit hash when switching to different bytes. Cross-origin SRI requires CORS from the serving host.
 
 The external package runtime supports [Livewire CSP-safe mode](https://livewire.laravel.com/docs/4.x/csp) with a compatible nonce and policy. See the [CSP fixture policy and deployment guidance](docs/viewer-deployment.md#content-security-policy) for script, style and connection directives.
 

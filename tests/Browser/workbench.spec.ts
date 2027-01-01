@@ -152,6 +152,7 @@ test('keeps identifier bytes outside Livewire under nonce-based CSP', async ({ p
   expect(await page.evaluate(() => (window as unknown as TestWindow).cspViolations)).toEqual([]);
   await expect(page.locator('script[data-molecule-runtime]')).toHaveCount(1);
   await expect(page.locator('script[data-molecule-vendor]')).toHaveCount(1);
+  expect(await page.locator('script[data-molecule-vendor]').getAttribute('integrity')).toBeNull();
 });
 
 test('holds stale responses behind a barrier and renders only the current generation', async ({ page }) => {
@@ -189,7 +190,10 @@ test('waits for lazy intersection and cleans up during navigation and history tr
   });
   await page.goto('/qualification?scenario=lazy');
   expect(urls).toHaveLength(0);
-  await page.getByLabel('Molecule', { exact: true }).selectOption('6VXX');
+  await Promise.all([
+    page.waitForResponse(isUpdate),
+    page.getByLabel('Molecule', { exact: true }).selectOption('6VXX'),
+  ]);
   expect(urls).toHaveLength(0);
   await page.locator('.qualification-spacer').evaluate((element) => window.scrollTo(0, element.getBoundingClientRect().bottom));
   const root = page.locator(viewer);
@@ -228,6 +232,53 @@ test('mounts deferred viewers and introduces the runtime from an initially empty
   await page.getByRole('link', { name: 'Viewers', exact: true }).click();
   await expectModel(page.locator(viewer));
   expect(await page.evaluate(() => (window as unknown as TestWindow).cspViolations)).toEqual([]);
+});
+
+test('uses a source committed while the isolated lazy resume is in flight', async ({ page }) => {
+  let released!: () => void;
+  let started!: () => void;
+  const hold = new Promise<void>((resolve) => { released = resolve; });
+  const resume = new Promise<void>((resolve) => { started = resolve; });
+  await page.route('**/update', async (route) => {
+    if (route.request().postData()?.includes('__lazyLoad')) {
+      started();
+      await hold;
+    }
+    await route.continue();
+  });
+
+  await page.goto('/qualification?scenario=lazy');
+  await page.locator('.qualification-spacer').evaluate((element) => window.scrollTo(0, element.getBoundingClientRect().bottom));
+  await resume;
+  try {
+    // Run the real Livewire parent interaction while the isolated child request is held.
+    await Promise.all([
+      page.waitForResponse((response) => isUpdate(response)
+        && response.request().postData()?.includes('6VXX') === true, { timeout: 10_000 }),
+      page.getByLabel('Molecule', { exact: true }).selectOption('6VXX'),
+    ]);
+  } finally {
+    released();
+  }
+  const root = page.locator(viewer);
+  await expectModel(root);
+  expect((await structure(root)).text).toContain('6VXX');
+});
+
+test('counts raw lazy mount parameters separately from the committed child state', async ({ page }) => {
+  const downloads: string[] = [];
+  page.on('request', (request) => {
+    if (request.url().includes(content)) downloads.push(request.url());
+  });
+  await page.goto('/qualification?scenario=lazy-raw');
+  const mount = await page.locator('[x-intersect]').getAttribute('x-intersect');
+  expect(Buffer.from(mount!.match(/'([^']+)'/)![1], 'base64').toString('utf8')).toContain('MOLECULE-TEST-Ethanol');
+  await page.locator('.qualification-spacer').evaluate((element) => window.scrollTo(0, element.getBoundingClientRect().bottom));
+  const root = page.locator(viewer);
+  await expectModel(root, ['C', 'C', 'O']);
+  expect(await root.evaluate((element) => Object.values((element as any).__livewire.snapshot.data)
+    .filter((value) => typeof value === 'string' && value.includes('MOLECULE-TEST-Ethanol')).length)).toBe(1);
+  expect(downloads).toHaveLength(0);
 });
 
 test('keeps reference bytes out of the snapshot and reauthorizes on refresh and history', async ({ page }) => {

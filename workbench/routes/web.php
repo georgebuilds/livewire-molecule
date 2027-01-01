@@ -58,7 +58,7 @@ Route::get('/qualification', function () {
     $vendor = request()->query('vendor');
 
     if ($vendor === 'pinned-sri') {
-        config()->set('livewire-molecule.pinned_script_integrity', true);
+        config()->set('livewire-molecule.script_integrity', ViewerAssets::DEFAULT_INTEGRITY);
     } elseif (in_array($vendor, ['mirror', 'wrong-sri', 'bundled'], true)) {
         config()->set('livewire-molecule.script_url', $vendor === 'bundled' ? null : '/qualification-3dmol.js');
         config()->set('livewire-molecule.script_integrity', $vendor === 'wrong-sri'

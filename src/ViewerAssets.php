@@ -42,13 +42,8 @@ final class ViewerAssets
     public static function integrity(): ?string
     {
         $integrity = config('livewire-molecule.script_integrity');
-        if (is_string($integrity) && $integrity !== '') {
-            return $integrity;
-        }
 
-        return config()->boolean('livewire-molecule.pinned_script_integrity', false)
-            && config('livewire-molecule.script_url', self::DEFAULT_SCRIPT) === self::DEFAULT_SCRIPT
-            ? self::DEFAULT_INTEGRITY : null;
+        return is_string($integrity) && $integrity !== '' ? $integrity : null;
     }
 
     /** @return array<string, string> */

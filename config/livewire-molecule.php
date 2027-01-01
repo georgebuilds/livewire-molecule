@@ -31,9 +31,6 @@ return [
      */
     'script_integrity' => null,
 
-    // Use the matching SRI hash only for the exact default URL and only when no explicit hash is set.
-    'pinned_script_integrity' => false,
-
     // Null serves the packaged assets. For static delivery, publish molecule-assets and set
     // this to a path relative to public/, such as 'vendor/livewire-molecule'.
     'assets_path' => '',

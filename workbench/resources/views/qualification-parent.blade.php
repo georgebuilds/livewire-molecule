@@ -97,7 +97,7 @@ new class extends Component
     <button type="button" wire:click="toggle">Toggle viewers</button>
     <button type="button" wire:click="revoke">Revoke access</button>
     @if($visible && $scenario !== 'empty')
-        @if($scenario === 'lazy')
+        @if(in_array($scenario, ['lazy', 'lazy-raw'], true))
             <div class="qualification-spacer"></div>
         @endif
         @for($slot = 0; $slot < $count; $slot++)
@@ -109,6 +109,8 @@ new class extends Component
                 <livewire:molecule :key="'viewer-'.$slot" :sdf="$largeRaw ?? BrowserStructures::sdf()" :style="$style" :mode="$mode" :width="$width" />
             @elseif($scenario === 'lazy')
                 <livewire:molecule lazy :key="'viewer-'.$slot" :pdb="$source" :style="$style" :mode="$mode" :width="$width" />
+            @elseif($scenario === 'lazy-raw')
+                <livewire:molecule lazy :key="'viewer-'.$slot" :sdf="BrowserStructures::sdf()" :style="$style" :mode="$mode" :width="$width" />
             @elseif($scenario === 'defer')
                 <livewire:molecule defer :key="'viewer-'.$slot" :pdb="$source" :style="$style" :mode="$mode" :width="$width" />
             @else

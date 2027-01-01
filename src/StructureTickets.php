@@ -17,6 +17,40 @@ final class StructureTickets
 {
     private const int LIFETIME = 600;
 
+    /** @param array<string, string|null> $props */
+    public function stageDeferred(Request $request, string $instance, array $props, bool $initial): void
+    {
+        $this->withStore(function (Repository $cache, LockProvider $locks) use ($request, $instance, $props, $initial): void {
+            $owner = $this->session($request);
+            $key = 'molecule:v4:instance:'.$instance;
+            $pendingKey = $key.':pending';
+
+            if (! $initial && ! $cache->has($pendingKey)) {
+                return;
+            }
+
+            $locks->lock($key.':lock', 10)->block(2, function () use ($cache, $owner, $pendingKey, $props, $initial): void {
+                $pending = $cache->get($pendingKey);
+                if (! $initial && (! $pending instanceof DeferredViewerProps || $pending->session !== $owner)) {
+                    return;
+                }
+
+                if (! $cache->put($pendingKey, new DeferredViewerProps($owner, $props), $this->revisionLifetime())) {
+                    throw new MoleculeException('store-unavailable');
+                }
+            });
+        });
+    }
+
+    public function deferred(Request $request, string $instance): ?DeferredViewerProps
+    {
+        return $this->withStore(function (Repository $cache) use ($request, $instance): ?DeferredViewerProps {
+            $pending = $cache->get('molecule:v4:instance:'.$instance.':pending');
+
+            return $pending instanceof DeferredViewerProps && $pending->session === $this->session($request) ? $pending : null;
+        });
+    }
+
     public function rotate(
         Request $request,
         ResolutionContext $context,
@@ -55,8 +89,16 @@ final class StructureTickets
                 }
 
                 $revision = new StructureRevision($expected + 1, $owner, $context->fingerprint(), $grant?->ticket);
-                if (! $cache->put($key, $revision, max(self::LIFETIME + 60, config()->integer('session.lifetime', 120) * 60))) {
+                if (! $cache->put($key, $revision, $this->revisionLifetime())) {
                     throw new MoleculeException('store-unavailable');
+                }
+
+                if ($expected === 0) {
+                    try {
+                        $cache->forget($key.':pending');
+                    } catch (\Exception) {
+                        Log::warning('Unable to clear deferred molecule props from ticket storage.');
+                    }
                 }
 
                 // Old pointers expire on their own. Readers compare the active revision even when an old pointer survives.
@@ -65,6 +107,11 @@ final class StructureTickets
 
             return $rotated;
         });
+    }
+
+    private function revisionLifetime(): int
+    {
+        return max(self::LIFETIME + 60, config()->integer('session.lifetime', 120) * 60);
     }
 
     public function read(Request $request, ResolutionContext $context, string $ticket): StructureGrant

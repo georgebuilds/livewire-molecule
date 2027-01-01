@@ -403,11 +403,12 @@ it('serves only the digested package assets and can publish the same bytes', fun
     ['molecule-viewer.css', 'text/css; charset=UTF-8'],
 ]);
 
-it('supports explicit integrity and opts in to automatic SRI for the exact pin only', function () {
+it('keeps integrity opt-in for the pin and custom URLs', function () {
     expect(ViewerAssets::integrity())->toBeNull();
-    config()->set('livewire-molecule.pinned_script_integrity', true);
+    config()->set('livewire-molecule.script_integrity', ViewerAssets::DEFAULT_INTEGRITY);
     expect(ViewerAssets::integrity())->toBe(ViewerAssets::DEFAULT_INTEGRITY);
     config()->set('livewire-molecule.script_url', 'https://example.test/3Dmol.js');
+    config()->set('livewire-molecule.script_integrity', null);
     expect(ViewerAssets::integrity())->toBeNull();
     config()->set('livewire-molecule.script_integrity', 'sha384-custom');
     expect(ViewerAssets::integrity())->toBe('sha384-custom');

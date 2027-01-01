@@ -28,6 +28,7 @@ class MoleculeServiceProvider extends ServiceProvider
         $this->loadViewsFrom(__DIR__.'/../resources/views', 'livewire-molecule');
 
         Livewire::component('molecule', Molecule::class);
+        DeferredViewerProps::register();
 
         if (! $this->app->routesAreCached()) {
             $middleware = config()->array('livewire-molecule.tickets.middleware', []);
