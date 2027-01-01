@@ -31,12 +31,12 @@ return [
      */
     'script_integrity' => null,
 
-    // Null serves the packaged assets. For static delivery, publish molecule-assets and set
+    // Null or an empty string serves the packaged assets. For static delivery, publish molecule-assets and set
     // this to a path relative to public/, such as 'vendor/livewire-molecule'.
     'assets_path' => '',
 
     'tickets' => [
-        // Use a persistent cache store with atomic locks. Empty uses the application default.
+        // Use a persistent cache store with atomic locks. Null or an empty string uses the application default.
         'store' => '',
 
         // Additional middleware that selects the application's tenant and authentication guard.

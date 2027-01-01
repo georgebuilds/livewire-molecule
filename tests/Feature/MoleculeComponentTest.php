@@ -69,6 +69,7 @@ function viewerRequest(?Store $session = null): Request
 }
 
 beforeEach(function () {
+    config()->set('cache.serializable_classes', false);
     config()->set('cache.stores.molecule-test', [
         'driver' => 'file',
         'path' => sys_get_temp_dir().'/molecule-test-'.Str::random(12),
@@ -281,6 +282,45 @@ it('stages deferred props only for their owning session and clears them on mount
     $tickets->rotate($request, new ResolutionContext, $instance, 0, MoleculeSource::pdb('6VXX'), false);
     expect($tickets->deferred($request, $instance))->toBeNull();
 });
+
+it('rejects malformed cache records and old object records safely', function () {
+    $cache = Cache::store('molecule-test');
+    $tickets = app(StructureTickets::class);
+    $request = viewerRequest();
+    $context = new ResolutionContext;
+    $instance = Str::random(20);
+    $source = MoleculeSource::pdb('4HHB');
+    $grant = $tickets->rotate($request, $context, $instance, 0, $source, false);
+    $ticketKey = 'molecule:v4:ticket:'.$grant->ticket;
+    $instanceKey = 'molecule:v4:instance:'.$instance;
+
+    $original = $cache->get($ticketKey);
+    $cache->put($ticketKey, [...$original, 'source' => ['kind' => 'pdb', 'value' => []]], 600);
+    expect(fn () => $tickets->read($request, $context, $grant->ticket))->toThrow(MoleculeException::class, 'inaccessible');
+    $cache->put($ticketKey, $grant, 600);
+    expect(fn () => $tickets->read($request, $context, $grant->ticket))->toThrow(MoleculeException::class, 'inaccessible');
+    $cache->put($ticketKey, $original, 600);
+
+    $revision = $cache->get($instanceKey);
+    $cache->put($instanceKey, [...$revision, 'generation' => '1'], 600);
+    expect(fn () => $tickets->read($request, $context, $grant->ticket))->toThrow(MoleculeException::class, 'inaccessible');
+    expect(fn () => $tickets->rotate($request, $context, $instance, 1, $source, true))->toThrow(MoleculeException::class, 'reload');
+    $cache->put($instanceKey.':pending', ['session' => $revision['session'], 'props' => ['pdb' => ['4HHB']]], 600);
+    expect($tickets->deferred($request, $instance))->toBeNull();
+});
+
+it('uses the application ticket store and package asset routes for null and empty defaults', function (?string $value) {
+    config()->set('cache.default', 'molecule-test');
+    config()->set('livewire-molecule.tickets.store', $value);
+    config()->set('livewire-molecule.assets_path', $value);
+    $request = viewerRequest();
+    $context = new ResolutionContext;
+    $tickets = app(StructureTickets::class);
+    $grant = $tickets->rotate($request, $context, Str::random(20), 0, MoleculeSource::pdb('4HHB'), false);
+    expect($tickets->read($request, $context, $grant->ticket)->source->value)->toBe('4HHB');
+    expect(ViewerAssets::url('molecule-viewer.js'))->toStartWith('/_molecule/assets/molecule-viewer.js?v=');
+    expect(array_values(ViewerAssets::publishPaths())[0])->toStartWith(public_path('vendor/livewire-molecule/'));
+})->with([null, '']);
 
 it('uses fixed origins and encodes accepted identifiers', function (MoleculeSource $source, string $url, string $body, MoleculeFormat $format) {
     Http::fake([$url => Http::response($body)]);

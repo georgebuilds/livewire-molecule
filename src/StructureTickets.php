@@ -30,12 +30,12 @@ final class StructureTickets
             }
 
             $locks->lock($key.':lock', 10)->block(2, function () use ($cache, $owner, $pendingKey, $props, $initial): void {
-                $pending = $cache->get($pendingKey);
-                if (! $initial && (! $pending instanceof DeferredViewerProps || $pending->session !== $owner)) {
+                if (! $initial && DeferredViewerProps::fromCache($cache->get($pendingKey), $owner) === null) {
                     return;
                 }
 
-                if (! $cache->put($pendingKey, new DeferredViewerProps($owner, $props), $this->revisionLifetime())) {
+                $pending = new DeferredViewerProps($owner, $props);
+                if (! $cache->put($pendingKey, $pending->toCache(), $this->revisionLifetime())) {
                     throw new MoleculeException('store-unavailable');
                 }
             });
@@ -47,7 +47,7 @@ final class StructureTickets
         return $this->withStore(function (Repository $cache) use ($request, $instance): ?DeferredViewerProps {
             $pending = $cache->get('molecule:v4:instance:'.$instance.':pending');
 
-            return $pending instanceof DeferredViewerProps && $pending->session === $this->session($request) ? $pending : null;
+            return DeferredViewerProps::fromCache($pending, $this->session($request));
         });
     }
 
@@ -65,9 +65,10 @@ final class StructureTickets
 
             /** @var StructureGrant|null $rotated */
             $rotated = $locks->lock($key.':lock', 10)->block(2, function () use ($cache, $locks, $owner, $key, $context, $instance, $expected, $source, $refresh): ?StructureGrant {
-                $active = $cache->get($key);
+                $record = $cache->get($key);
+                $active = StructureRevision::fromCache($record);
 
-                if ($expected === 0 ? $active !== null : (! $active instanceof StructureRevision
+                if ($expected === 0 ? $record !== null : ($active === null
                     || $active->generation !== $expected || $active->session !== $owner)) {
                     throw new MoleculeException('reload');
                 }
@@ -83,13 +84,13 @@ final class StructureTickets
                         bin2hex(random_bytes(32)), $instance, $expected + 1, time() + self::LIFETIME, $source,
                     );
 
-                    if (! $cache->put('molecule:v4:ticket:'.$grant->ticket, $grant, self::LIFETIME)) {
+                    if (! $cache->put('molecule:v4:ticket:'.$grant->ticket, $grant->toCache(), self::LIFETIME)) {
                         throw new MoleculeException('store-unavailable');
                     }
                 }
 
                 $revision = new StructureRevision($expected + 1, $owner, $context->fingerprint(), $grant?->ticket);
-                if (! $cache->put($key, $revision, $this->revisionLifetime())) {
+                if (! $cache->put($key, $revision->toCache(), $this->revisionLifetime())) {
                     throw new MoleculeException('store-unavailable');
                 }
 
@@ -117,13 +118,13 @@ final class StructureTickets
     public function read(Request $request, ResolutionContext $context, string $ticket): StructureGrant
     {
         return $this->withStore(function (Repository $cache) use ($request, $context, $ticket): StructureGrant {
-            $grant = $cache->get('molecule:v4:ticket:'.$ticket);
-            if (! $grant instanceof StructureGrant || $grant->expires <= time()) {
+            $grant = StructureGrant::fromCache($cache->get('molecule:v4:ticket:'.$ticket), $ticket);
+            if ($grant === null) {
                 throw new MoleculeException('inaccessible');
             }
 
-            $active = $cache->get('molecule:v4:instance:'.$grant->instance);
-            if (! $active instanceof StructureRevision || $active->generation !== $grant->generation
+            $active = StructureRevision::fromCache($cache->get('molecule:v4:instance:'.$grant->instance));
+            if ($active === null || $active->generation !== $grant->generation
                 || $active->ticket !== $ticket || $active->session !== $this->session($request)
                 || $active->context !== $context->fingerprint()) {
                 throw new MoleculeException('inaccessible');
@@ -185,7 +186,8 @@ final class StructureTickets
     private function withStore(callable $callback): mixed
     {
         try {
-            $cache = Cache::store(config()->string('livewire-molecule.tickets.store', '') ?: null);
+            $name = config('livewire-molecule.tickets.store');
+            $cache = Cache::store(is_string($name) && $name !== '' ? $name : null);
             $store = $cache->getStore();
 
             if (! $cache instanceof Repository || ! $store instanceof LockProvider || $store instanceof ArrayStore || $store instanceof NullStore) {

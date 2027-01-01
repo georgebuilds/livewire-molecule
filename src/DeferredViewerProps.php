@@ -31,6 +31,31 @@ final readonly class DeferredViewerProps
     /** @param array<string, string|null> $props */
     public function __construct(public string $session, public array $props) {}
 
+    /** @return array{session: string, props: array<string, string|null>} */
+    public function toCache(): array
+    {
+        return ['session' => $this->session, 'props' => $this->props];
+    }
+
+    public static function fromCache(mixed $record, string $owner): ?self
+    {
+        if (! is_array($record) || ($record['session'] ?? null) !== $owner || ! is_array($record['props'] ?? null)) {
+            return null;
+        }
+
+        $props = [];
+        foreach ($record['props'] as $name => $value) {
+            if (! is_string($name) || ! array_key_exists($name, self::DEFAULTS)
+                || ($value !== null && (! is_string($value) || strlen($value) > MoleculeResolver::MAX_STRUCTURE_BYTES))) {
+                return null;
+            }
+
+            $props[$name] = $value;
+        }
+
+        return new self($owner, $props);
+    }
+
     public static function register(): void
     {
         // Livewire skips unmounted children in parent commits. Remember the accepted

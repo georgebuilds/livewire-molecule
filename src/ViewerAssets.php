@@ -30,9 +30,9 @@ final class ViewerAssets
     public static function url(string $file): string
     {
         $digest = self::manifest()[$file];
-        $published = config()->string('livewire-molecule.assets_path', '');
+        $published = config('livewire-molecule.assets_path');
 
-        if ($published !== '') {
+        if (is_string($published) && $published !== '') {
             return asset(trim($published, '/').'/'.self::publishedName($file, $digest));
         }
 
@@ -49,7 +49,8 @@ final class ViewerAssets
     /** @return array<string, string> */
     public static function publishPaths(): array
     {
-        $published = config()->string('livewire-molecule.assets_path', '') ?: 'vendor/livewire-molecule';
+        $published = config('livewire-molecule.assets_path');
+        $published = is_string($published) && $published !== '' ? $published : 'vendor/livewire-molecule';
         $paths = [];
 
         foreach (self::manifest() as $file => $digest) {

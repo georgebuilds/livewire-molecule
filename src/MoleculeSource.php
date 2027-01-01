@@ -6,6 +6,28 @@ final readonly class MoleculeSource
 {
     private function __construct(public string $kind, public string $value) {}
 
+    /** @return array{kind: string, value: string} */
+    public function toCache(): array
+    {
+        return ['kind' => $this->kind, 'value' => $this->value];
+    }
+
+    public static function fromCache(mixed $record): ?self
+    {
+        if (! is_array($record) || ! is_string($value = $record['value'] ?? null) || $value === '') {
+            return null;
+        }
+
+        return match ($record['kind'] ?? null) {
+            'pdb' => self::pdb($value),
+            'pubchem' => self::pubchemCid($value),
+            'smiles' => self::smiles($value),
+            'inchi' => self::inchi($value),
+            'reference' => self::reference($value),
+            default => null,
+        };
+    }
+
     public static function pdb(string $id): self
     {
         return new self('pdb', $id);
