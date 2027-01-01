@@ -2,6 +2,10 @@
 
 The package serves its JavaScript and CSS automatically. Identifier and reference viewers start a same-origin structure request when the viewer attaches. Laravel mounts and renders the component without waiting for the public structure provider.
 
+## Configure cache stores for 4.0
+
+The application's default cache store must support atomic locks for public lookups, including when `cache.enabled` is false. Identifier and reference viewers also need a persistent ticket store with atomic locks. With `tickets.store` set to null or an empty string, tickets use the application's default store. If tickets use a separate store, both requirements still apply. Laravel's database and file stores work with the default serialization policy. In a multi-node deployment, use shared storage for the session, ticket store and public lookup locks.
+
 ## Authorize private references
 
 Bind an application resolver and resolve the same actor, guard and tenant on the hosting page, Livewire update route and structure GET. The named `molecule.structure` route uses Laravel's `web` middleware plus `livewire-molecule.tickets.middleware`. Register the same application guard and tenant selectors for your hosting routes and for Livewire's persistent middleware as appropriate. Bind a request-scoped `ResolutionContext` to include the current tenant.
@@ -41,7 +45,7 @@ Reference data stays out of the public lookup cache. If the application caches p
 
 - The viewer accepts up to **8 MiB decoded PDB or SDF** per result. The browser limits structure downloads to four at once per tab. WebGL and memory capacity also depend on atom count, representation, device and active viewer count.
 - Start below **128 KiB per raw SDF prop** and keep the aggregate Livewire update under **50%** of your configured limit. Validate uploads for size and UTF-8 before binding. The raw prop occupies one child snapshot field; a public parent property can carry its own copy.
-- Livewire 4.4.8 defaults to a **1,048,576-byte** JSON update limit and 200 bundled components. Account for all snapshots, escaped values, updates and calls. PHP and proxies may impose additional limits.
+- Livewire 4.4.8 defaults to a **1,048,576-byte** JSON update limit via `livewire.payload.max_size` and 200 bundled components. Account for all snapshots, escaped values, updates and calls. PHP and proxies may impose additional limits.
 - Eager mounts show a loading state first. Use `lazy` to start on intersection or `defer` to mount after page load. Both add a Livewire mount POST; serialized lazy props can add an encoded copy of raw SDF.
 - Public lookup successes are cached for 24 hours by default. Selected failures expire after 30 seconds. `refresh()` uses the same resolver cache. The route budgets are 120 loads per session per minute and 240 per account or IP per minute. Explicit refresh is spaced by two seconds per viewer, with up to 60 per session per minute.
 
@@ -49,7 +53,7 @@ Serve private pages outside shared page and CDN caches. Structure responses send
 
 ## Use static assets
 
-Package routes are the default. For a static deployment, set `assets_path` to a location under `public/` such as `vendor/livewire-molecule` and publish the digest-named files before switching traffic.
+Package routes are the default when `assets_path` is null or an empty string. For a static deployment, set `assets_path` to a location under `public/` such as `vendor/livewire-molecule` and publish the digest-named files before switching traffic.
 
 ```bash
 php artisan vendor:publish --tag=molecule-assets --force

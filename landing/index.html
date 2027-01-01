@@ -62,7 +62,7 @@
         "codeRepository": "https://github.com/georgebuilds/livewire-molecule",
         "programmingLanguage": ["PHP", "Blade", "JavaScript"],
         "runtimePlatform": "Laravel ^12.74.0 or ^13.44.1, Livewire ^4.4.8, PHP ^8.3",
-        "version": "4.0.0",
+        "version": "3.0.3",
         "description": "A Laravel Livewire component for 3D molecular visualization powered by 3Dmol.js.",
         "license": "https://opensource.org/licenses/MIT",
         "author": {
@@ -1248,7 +1248,7 @@
           </a>
           <span class="brand-sep" aria-hidden="true">/</span>
           <span>livewire-molecule<span class="glyph">.</span></span>
-          <span class="brand-tag">v4.0.0 · livewire 4 · mit</span>
+          <span class="brand-tag">v3.0.3 · livewire 4 · mit</span>
         </div>
 
         <nav class="links" aria-label="primary">
@@ -1322,7 +1322,7 @@
                 <div class="terminal-body">
                   <span class="prompt" aria-hidden="true">$</span>
                   <div class="cmd-scroll">
-                    <code class="cmd" id="install-cmd">composer require georgebuilds/livewire-molecule</code>
+                    <code class="cmd" id="install-cmd">composer require georgebuilds/livewire-molecule:^3.0.3</code>
                   </div>
                   <button class="copy" type="button" data-copy-target="install-cmd">copy</button>
                 </div>
@@ -1349,7 +1349,7 @@
                 <div><strong>Cached lookups:</strong> <span>24h Laravel cache default plus PubChem 3D-to-2D fallback</span></div>
               </li>
               <li class="tick">
-                <div><strong>Configurable script:</strong> <span>version-pinned <code>3dmol@3.0.0</code> with optional integrity. The packaged renderer supports Livewire CSP-safe mode with the <a href="https://github.com/georgebuilds/livewire-molecule/blob/main/docs/viewer-deployment.md#content-security-policy">documented policy</a>.</span></div>
+                <div><strong>Configurable script:</strong> <span>version-pinned <code>3dmol@3.0.0</code> with optional integrity.</span></div>
               </li>
             </ul>
           </div>
@@ -1416,7 +1416,7 @@
 
               <div class="spec-snippet-label">Blade + Livewire</div>
               <div class="spec-foot">
-                <span>Paste into a Laravel Blade view. The browser downloads the structure from your app using a session-bound grant.</span>
+                <span>Paste into a Laravel Blade view. Your app resolves the identifier and caches the structure.</span>
                 <a href="https://github.com/georgebuilds/livewire-molecule#render-aspirin-in-blade">Set up a fresh Blade app</a>
               </div>
               <div class="spec-cmdbar">
@@ -1535,6 +1535,9 @@ import sdf from './molecules/aspirin.sdf?raw'
     <span class="t-ok">'script_url'</span> =&gt; <span class="t-ok">'https://cdn.jsdelivr.net/npm/3dmol@3.0.0/build/3Dmol-min.js'</span>,
     <span class="t-dim">// Optional SRI hash; rendered with crossorigin="anonymous" when set</span>
     <span class="t-ok">'script_integrity'</span> =&gt; <span class="t-teal">null</span>,
+    <span class="t-dim">// 4.0 only: null or '' serves package assets or uses the default ticket store</span>
+    <span class="t-ok">'assets_path'</span> =&gt; <span class="t-teal">null</span>,
+    <span class="t-ok">'tickets'</span> =&gt; [<span class="t-ok">'store'</span> =&gt; <span class="t-teal">null</span>, <span class="t-ok">'middleware'</span> =&gt; []],
     <span class="t-ok">'viewer_options'</span> =&gt; [],
     <span class="t-ok">'model_options'</span> =&gt; [],
     <span class="t-ok">'style_options'</span> =&gt; [],
@@ -1728,7 +1731,7 @@ import sdf from './molecules/aspirin.sdf?raw'
                   Livewire). Projects on Livewire 3.x can install <code>georgebuilds/livewire-molecule:~2.0.2</code>.
                 </p>
                 <p>
-                  <a href="https://github.com/georgebuilds/livewire-molecule/blob/main/docs/upgrade-to-4.md">Upgrade from 3.x</a>
+                  <a href="https://github.com/georgebuilds/livewire-molecule/blob/main/docs/upgrade-to-4.md">Plan your 4.0 upgrade</a>
                   for new structure delivery, published views and browser access.
                 </p>
               </div>
@@ -1742,7 +1745,7 @@ import sdf from './molecules/aspirin.sdf?raw'
                 <span class="label">resolution priority &amp; external hosts</span>
               </div>
               <div class="panel-pad">
-                <p>When multiple input props are passed, <code>resolveMoleculeData()</code> checks them in order:</p>
+                <p>The viewer selects the first non-empty legacy input in this order:</p>
                 <ol class="priority-list">
                   <li><span class="prio-num">1.</span><span><code>sdf</code>: raw inline data (zero outbound HTTP requests)</span></li>
                   <li><span class="prio-num">2.</span><span><code>pdb</code>: fetched from <code>files.rcsb.org</code></span></li>
@@ -1750,6 +1753,7 @@ import sdf from './molecules/aspirin.sdf?raw'
                   <li><span class="prio-num">4.</span><span><code>smiles</code>: converted to 3D SDF via <code>cactus.nci.nih.gov</code></span></li>
                   <li><span class="prio-num">5.</span><span><code>inchi</code>: converted to 3D SDF via <code>cactus.nci.nih.gov</code></span></li>
                 </ol>
+                <p>In 4.0, <code>structure-ref</code> selects an application-owned structure with an explicit resolver policy. Use it on its own.</p>
                 <p>
                   Call the public <code>refresh()</code> Livewire action to re-resolve on demand. Browser rendering loads
                   the version-pinned <code>3dmol@3.0.0</code> asset from <code>cdn.jsdelivr.net</code> by default, or set
@@ -1868,7 +1872,7 @@ import sdf from './molecules/aspirin.sdf?raw'
       (() => {
         const COMMANDS = {
           composer: {
-            cmd: 'composer require georgebuilds/livewire-molecule',
+            cmd: 'composer require georgebuilds/livewire-molecule:^3.0.3',
             note: 'auto-discovered service provider<span class="dot-sep">·</span>Livewire 3.x apps can install <code>~2.0.2</code>',
           },
           config: {

@@ -8,20 +8,22 @@
 
 A Laravel Livewire component for 3D molecular visualization powered by [3DMol.js](https://3dmol.csb.pitt.edu/).
 
+The current Packagist release is **v3.0.3**. This branch also contains the [4.0 upgrade guide](docs/upgrade-to-4.md) and [4.0 release notes](docs/releases/4.0.0.md).
+
 [Rotate aspirin in your browser and copy the Livewire component.](https://georgebuilds.github.io/livewire-molecule/#dmol-container)
 
 <img src="./.github/molecules.png" alt="Molecule visualization" />
 
 ## Render aspirin in Blade
 
-Choose **Blade + Livewire** when your Laravel page is a `.blade.php` view. The browser requests the PubChem structure from your Laravel app, which resolves and caches it. Choose **Vue + Inertia** for a Vue page using the [Camavel example](https://github.com/georgebuilds/livewire-molecule/tree/main/examples/camavel). That path uses Camavel v0.2.0 with its pinned toolchain and Node.js 24+. The snippet imports the example’s Vue component and bundled SDF file.
+Choose **Blade + Livewire** when your Laravel page is a `.blade.php` view. Your Laravel app resolves and caches the PubChem structure. Choose **Vue + Inertia** for a Vue page using the [Camavel example](https://github.com/georgebuilds/livewire-molecule/tree/main/examples/camavel). That path uses Camavel v0.2.0 with its pinned toolchain and Node.js 24+. The snippet imports the example’s Vue component and bundled SDF file.
 
 For a fresh Blade app, use Composer 2 and PHP 8.3+ with [Laravel’s required PHP extensions](https://laravel.com/docs/12.x/deployment#server-requirements), including PDO SQLite for the default database and the DOM and XML extensions for the scaffold’s development dependencies. The package requires Laravel `^12.74.0` or `^13.44.1` and installs Livewire `^4.4.8` with Alpine.js. The aspirin lookup needs HTTPS from PHP to `pubchem.ncbi.nlm.nih.gov`, and the browser needs WebGL and access to `cdn.jsdelivr.net` for 3Dmol.js.
 
 ```bash
 composer create-project laravel/laravel aspirin "^12.0"
 cd aspirin
-composer require "georgebuilds/livewire-molecule:^4.0"
+composer require "georgebuilds/livewire-molecule:^3.0.3"
 ```
 
 Open the [aspirin viewer](https://georgebuilds.github.io/livewire-molecule/#dmol-container) and copy the **Blade + Livewire** snippet. Replace `resources/views/welcome.blade.php` in the fresh app with this page, pasting the snippet inside the body. Laravel already serves this view at `/`.
@@ -41,7 +43,7 @@ Run `php artisan serve` and open the URL it prints. You should see a rotating ba
 ## Features
 
 - 🧪 Multiple input formats: SMILES, InChI, PDB ID, PubChem CID (3D conformers with 2D fallback), or raw SDF data
-- 🔑 Opt-in application references for larger or private PDB and SDF structures
+- 🔑 In 4.0, opt-in application references for larger or private PDB and SDF structures
 - 🎨 Multiple visualization styles: `stick`, `sphere`, `ball-and-stick`, `cartoon`, `line`, `cross`
 - 🔄 Three display modes: `interactive`, `rotating`, `static`
 - ⚡ Reactive molecule, mode, style, width, and height updates from Livewire parent components
@@ -50,7 +52,7 @@ Run `php artisan serve` and open the URL it prints. You should see a rotating ba
 
 ## Requirements
 
-- PHP 8.3+ *(PHP 8.2 security support ends 2026-12-31)*
+- PHP 8.3+ (PHP 8.2 is outside the package's supported range)
 - Laravel 12.74.0+ or 13.44.1+
 - Livewire 4.4.8+ *(for Livewire 3.x on Laravel 10–12, install the 2.0.x line with `composer require "georgebuilds/livewire-molecule:~2.0.2"`)*
 - Alpine.js (included with Livewire)
@@ -64,15 +66,17 @@ Run `php artisan serve` and open the URL it prints. You should see a rotating ba
 
 On PHP 8.6, warnings from Laravel 12's built-in session handlers can cause request failures. The Laravel 12 CI jobs use a compatible handler in the [test setup](CONTRIBUTING.md#running-tests-static-analysis-and-linting).
 
-> **Upgrading from 3.x?** Read the [4.0 upgrade guide](docs/upgrade-to-4.md) for published views, resolver hooks, browser readers and ticket storage.
+> **Planning an upgrade from 3.x?** Read the [4.0 upgrade guide](docs/upgrade-to-4.md) for published views, resolver hooks, browser readers and ticket storage.
 
 ## Installation
 
 ```bash
-composer require georgebuilds/livewire-molecule
+composer require "georgebuilds/livewire-molecule:^3.0.3"
 ```
 
-Identifier and reference viewers use Laravel's `web` session and a persistent cache with atomic locks. A standard Laravel app can use its database cache with its cache tables in place. See [structure delivery and deployment](docs/viewer-deployment.md).
+### Additional requirements for 4.0
+
+Identifier and reference viewers use Laravel's `web` session and a persistent ticket store with atomic locks. The application's default cache store also needs atomic locks for public lookups, even when result caching is disabled or tickets use a separate store. A standard Laravel app can use its database cache with its cache tables in place. See [structure delivery and deployment](docs/viewer-deployment.md).
 
 To customize configuration or the Blade wrapper, publish them with:
 
@@ -82,6 +86,8 @@ php artisan vendor:publish --tag=molecule-views
 ```
 
 ## Usage
+
+The examples and API details below describe 4.0. For an existing v3.0.3 install, see the [v3.0.3 README](https://github.com/georgebuilds/livewire-molecule/tree/v3.0.3#readme).
 
 ### Basic Usage
 
@@ -218,7 +224,7 @@ Use Livewire's `lazy` option to load a viewer when it enters the viewport:
 
 The real mount happens in a later Livewire request. After it mounts, the browser fetches the structure while loading 3Dmol.js. Eager viewers start immediately. Use `defer` to mount after the initial page load.
 
-Resolved identifier and reference data leave Livewire state. The structure route accepts up to **8 MiB decoded** per response. Raw `sdf` remains in the child snapshot. Start under **128 KiB per raw prop** and measure the entire Livewire update, including the parent's state and any lazy mount parameters. Livewire 4.4.8 defaults to a **1 MiB** update cap. Aim to stay below half of the configured cap.
+Resolved identifier and reference data leave Livewire state. The structure route accepts up to **8 MiB decoded** per response. Raw `sdf` remains in the child snapshot. Start under **128 KiB per raw prop** and measure the entire Livewire update, including the parent's state and any lazy mount parameters. Livewire 4.4.8 defaults to a **1 MiB** update cap via `livewire.payload.max_size`. Aim to stay below half of the configured cap.
 
 ### Application-owned structures
 

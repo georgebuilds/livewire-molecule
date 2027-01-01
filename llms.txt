@@ -2,11 +2,11 @@
 
 > A Laravel Livewire component for 3D molecular visualization powered by 3Dmol.js.
 
-This guide describes Livewire Molecule 4.0. See the [4.0 upgrade guide](https://github.com/georgebuilds/livewire-molecule/blob/main/docs/upgrade-to-4.md).
+The current Packagist release is v3.0.3. Guidance marked 4.0 describes the upcoming version. See the [4.0 upgrade guide](https://github.com/georgebuilds/livewire-molecule/blob/main/docs/upgrade-to-4.md).
 
 ## Overview
 
-`georgebuilds/livewire-molecule` provides a `<livewire:molecule />` component that resolves molecular structures from SMILES, InChI, RCSB PDB IDs, PubChem CIDs, raw SDF data, or an authorized application reference and renders interactive 3D WebGL views using [3Dmol.js](https://3dmol.csb.pitt.edu/).
+`georgebuilds/livewire-molecule` provides a `<livewire:molecule />` component that resolves molecular structures from SMILES, InChI, RCSB PDB IDs, PubChem CIDs, or raw SDF data and renders interactive 3D WebGL views using [3Dmol.js](https://3dmol.csb.pitt.edu/).
 
 - **Repository:** https://github.com/georgebuilds/livewire-molecule
 - **Packagist:** https://packagist.org/packages/georgebuilds/livewire-molecule
@@ -21,7 +21,7 @@ Follow the [Blade quickstart](https://github.com/georgebuilds/livewire-molecule#
 ## Installation
 
 ```bash
-composer require georgebuilds/livewire-molecule
+composer require 'georgebuilds/livewire-molecule:^3.0.3'
 php artisan vendor:publish --tag=molecule-config # optional
 php artisan vendor:publish --tag=molecule-views  # optional
 ```
@@ -45,6 +45,7 @@ Identifier and primary display props (`smiles`, `inchi`, `pdb`, `sdf`, `pubchemC
 - `pdb` (`?string`, default `null`): RCSB PDB ID (e.g. `1CRN`).
 - `pubchem-cid` / `pubchemCid` (`?string`, default `null`): PubChem CID; requests 3D SDF (`?record_type=3d`) with 2D fallback on 404.
 - `sdf` (`?string`, default `null`): Raw SDF content (no external HTTP requests).
+- `structure-ref` (4.0): exclusive application reference. Configure a resolver that authorizes access and loads the structure.
 - `mode` (`string`, default `'interactive'`): `'interactive'`, `'rotating'`, or `'static'`.
 - `style` (`string`, default `'stick'`): `'stick'`, `'sphere'`, `'ball-and-stick'`, `'cartoon'`, `'line'`, or `'cross'`.
 - `background-color` / `backgroundColor` (`?string`, default from config `'#ffffff'`): CSS background color.
@@ -58,7 +59,7 @@ Input resolution priority when multiple identifiers are provided: `sdf` > `pdb` 
 
 ### Public Actions
 
-- `refresh()`: Renews the grant for the accepted source and reuses the configured result cache.
+- `refresh()`: Reloads the current input. In 4.0 it renews the grant for the accepted source and reuses the configured result cache.
 
 ## Configuration (`config/livewire-molecule.php`)
 
@@ -66,10 +67,12 @@ Input resolution priority when multiple identifiers are provided: `sdf` > `pdb` 
 - `timeout`: External HTTP request timeout in seconds (`10`). The connection timeout is at most 3 seconds.
 - `script_url`: Browser URL for 3Dmol.js (`'https://cdn.jsdelivr.net/npm/3dmol@3.0.0/build/3Dmol-min.js'`, version-pinned). Set to `null` when bundling 3Dmol.js locally (for example with Vite).
 - `script_integrity`: Optional Subresource Integrity hash (`null` by default), rendered with `crossorigin="anonymous"` when set. The hash `sha384-im1q6KeE/I9CzisqKyDaaKEOraUbZkj2RCRtmq8lpMuZJTjPhLB1xXd8ZzMhxX3R` matches the default 3Dmol.js 3.0.0 asset.
+- `assets_path` (4.0): Directory under `public/` for assets published with `molecule-assets`. Null or an empty string serves assets through package routes.
+- `tickets.store` and `tickets.middleware` (4.0): A persistent cache store with atomic locks and optional route middleware appended to `web`. Null or an empty store name uses the application's default store. The application's default store needs atomic locks for public lookups even with result caching disabled or a separate ticket store.
 - `viewer_options`, `model_options`, `style_options`: Default option arrays passed to 3Dmol.js.
 - `cache.enabled` (`true`), `cache.ttl` (`86400`), `cache.prefix` (`'molecule_'`): Caching for external API responses.
 
-The packaged runtime supports Livewire CSP-safe mode with the [documented nonce and style policy](https://github.com/georgebuilds/livewire-molecule/blob/main/docs/viewer-deployment.md). Identifier and reference bytes use a session-bound same-origin request capped at 8 MiB decoded. Start below 128 KiB per raw SDF prop and measure against the whole Livewire update limit, which defaults to 1 MiB in Livewire 4.4.8. Use `structure-ref` with an application resolver and explicit policy for large or private structures. Cached content is read through `window.LivewireMolecule.getStructure(root)` in browser code or `MoleculeResolver::resolve()` in PHP.
+In 4.0, the packaged runtime supports Livewire CSP-safe mode with the [documented nonce and style policy](https://github.com/georgebuilds/livewire-molecule/blob/main/docs/viewer-deployment.md). Identifier and reference bytes use a session-bound same-origin request capped at 8 MiB decoded. Start below 128 KiB per raw SDF prop and measure against the whole Livewire update limit, which defaults to 1 MiB in Livewire 4.4.8. Use `structure-ref` with an application resolver and explicit policy for large or private structures. The viewer's current structure is read through `window.LivewireMolecule.getStructure(root)` in browser code or `MoleculeResolver::resolve()` in PHP.
 
 ## External Hosts
 
@@ -78,8 +81,15 @@ The packaged runtime supports Livewire CSP-safe mode with the [documented nonce 
 
 ## Source Files
 
-- `src/MoleculeServiceProvider.php`: Registers config, views, `molecule` Livewire component, and publish tags (`molecule-config`, `molecule-views`).
-- `src/Components/Molecule.php`: Livewire component handling molecule resolution, caching, and reactive updates.
-- `resources/views/components/molecule.blade.php`: Blade view + Alpine `moleculeViewer` 3Dmol.js integration.
+The following paths describe 4.0.
+
+- `src/MoleculeServiceProvider.php`: Registers the Livewire component, routes, and publish tags (`molecule-config`, `molecule-views`, `molecule-assets`).
+- `src/Components/Molecule.php`: Accepts reactive props and issues delivery descriptors.
+- `src/MoleculeResolver.php`: Resolves sources, validates structure bytes and handles public result caching.
+- `src/StructureTickets.php`: Stores session-bound grants and revisions, and applies request limits.
+- `src/StructureController.php`: Authorizes and serves structure responses.
+- `src/ViewerAssets.php`: Serves and publishes digest-versioned assets.
+- `resources/assets/molecule-viewer.js` and `resources/assets/molecule-viewer.css`: Packaged renderer and styles.
+- `resources/views/components/`: Blade wrapper and viewer scaffold.
 - `config/livewire-molecule.php`: Package configuration.
 - `tests/Browser/workbench.spec.ts`: Playwright browser smoke test (development only).
