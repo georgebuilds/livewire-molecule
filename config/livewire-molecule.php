@@ -31,6 +31,21 @@ return [
      */
     'script_integrity' => null,
 
+    // Use the matching SRI hash only for the exact default URL and only when no explicit hash is set.
+    'pinned_script_integrity' => false,
+
+    // Null serves the packaged assets. For static delivery, publish molecule-assets and set
+    // this to a path relative to public/, such as 'vendor/livewire-molecule'.
+    'assets_path' => '',
+
+    'tickets' => [
+        // Use a persistent cache store with atomic locks. Empty uses the application default.
+        'store' => '',
+
+        // Additional middleware that selects the application's tenant and authentication guard.
+        'middleware' => [],
+    ],
+
     /**
      * Default options passed to $3Dmol.createViewer(...).
      * Merge behavior: component props override these defaults.

@@ -3,6 +3,7 @@ import { delimiter, resolve } from 'node:path';
 
 const port = Number(process.env.PLAYWRIGHT_PORT ?? 8000);
 const baseURL = `http://127.0.0.1:${port}`;
+const chromium = { launchOptions: { args: ['--enable-unsafe-swiftshader'] } };
 
 export default defineConfig({
   testDir: './tests/Browser',
@@ -20,9 +21,15 @@ export default defineConfig({
       name: 'chromium',
       use: {
         ...devices['Desktop Chrome'],
-        launchOptions: { args: ['--enable-unsafe-swiftshader'] },
+        ...chromium,
       },
     },
+    ...(process.env.MOLECULE_ALL_BROWSERS ? [
+      { name: 'firefox', use: { ...devices['Desktop Firefox'] }, testMatch: 'workbench.spec.ts' },
+      { name: 'webkit', use: { ...devices['Desktop Safari'] }, testMatch: 'workbench.spec.ts' },
+      { name: 'android-emulation', use: { ...devices['Pixel 7'], ...chromium }, testMatch: 'workbench.spec.ts' },
+      { name: 'ios-emulation', use: { ...devices['iPhone 15'] }, testMatch: 'workbench.spec.ts' },
+    ] : []),
   ],
   webServer: {
     command: `php vendor/bin/testbench serve --host=127.0.0.1 --port=${port}`,

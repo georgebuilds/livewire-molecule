@@ -2,15 +2,16 @@
 
 > A Laravel Livewire component for 3D molecular visualization powered by 3Dmol.js.
 
+This guide describes Livewire Molecule 4.0. See the [4.0 upgrade guide](https://github.com/georgebuilds/livewire-molecule/blob/main/docs/upgrade-to-4.md).
+
 ## Overview
 
-`georgebuilds/livewire-molecule` provides a `<livewire:molecule />` component that resolves molecular structures from SMILES, InChI, RCSB PDB IDs, PubChem CIDs, or raw SDF data and renders interactive 3D WebGL views using [3Dmol.js](https://3dmol.csb.pitt.edu/).
+`georgebuilds/livewire-molecule` provides a `<livewire:molecule />` component that resolves molecular structures from SMILES, InChI, RCSB PDB IDs, PubChem CIDs, raw SDF data, or an authorized application reference and renders interactive 3D WebGL views using [3Dmol.js](https://3dmol.csb.pitt.edu/).
 
 - **Repository:** https://github.com/georgebuilds/livewire-molecule
 - **Packagist:** https://packagist.org/packages/georgebuilds/livewire-molecule
 - **License:** MIT (3Dmol.js is BSD-3-Clause)
 - **Requirements:** PHP `^8.3`, Laravel `^12.74.0|^13.44.1`, Livewire `^4.4.8` (Livewire 3 users can install `~2.0.2`)
-- **Support window:** v3 drops Laravel 11 and PHP 8.2. Livewire 4 applications that need Laravel 11 or PHP 8.2 should stay on `^2.3`.
 - **PHP 8.6:** CI covers Laravel 12 and 13. Laravel 12's built-in session handlers can raise warnings on PHP 8.6, so the package tests that combination with a compatible session handler.
 
 ## First render
@@ -57,7 +58,7 @@ Input resolution priority when multiple identifiers are provided: `sdf` > `pdb` 
 
 ### Public Actions
 
-- `refresh()`: Re-resolves the active molecule identifier (respects cache settings).
+- `refresh()`: Renews the grant for the accepted source and reuses the configured result cache.
 
 ## Configuration (`config/livewire-molecule.php`)
 
@@ -68,7 +69,7 @@ Input resolution priority when multiple identifiers are provided: `sdf` > `pdb` 
 - `viewer_options`, `model_options`, `style_options`: Default option arrays passed to 3Dmol.js.
 - `cache.enabled` (`true`), `cache.ttl` (`86400`), `cache.prefix` (`'molecule_'`): Caching for external API responses.
 
-The packaged Blade viewer requires Livewire's default Alpine build. Livewire CSP-safe mode cannot evaluate its inline Alpine code. The `lazy` option delays the first lookup until the viewer enters the viewport. Resolved data still travels in Livewire snapshots, and inline SDF can appear twice. Livewire 4.4.8 and 4.4.14 default to a 1 MiB request limit (`livewire.payload.max_size`).
+The packaged runtime supports Livewire CSP-safe mode with the [documented nonce and style policy](https://github.com/georgebuilds/livewire-molecule/blob/main/docs/viewer-deployment.md). Identifier and reference bytes use a session-bound same-origin request capped at 8 MiB decoded. Start below 128 KiB per raw SDF prop and measure against the whole Livewire update limit, which defaults to 1 MiB in Livewire 4.4.8. Use `structure-ref` with an application resolver and explicit policy for large or private structures. Cached content is read through `window.LivewireMolecule.getStructure(root)` in browser code or `MoleculeResolver::resolve()` in PHP.
 
 ## External Hosts
 

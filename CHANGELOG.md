@@ -4,6 +4,13 @@ All notable changes to `georgebuilds/livewire-molecule` are documented in this f
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.0.0] - Unreleased
+
+- Deliver resolved PDB and SDF through session-bound grants without including their bytes in Livewire state.
+- Add opt-in `structure-ref` input and a replaceable PHP resolver.
+- Serve versioned JavaScript and CSS with optional static publishing and support for Livewire CSP-safe mode under the documented policy.
+- Replace wire-based structure fields with the async browser accessor. Update published wrappers using the [4.0 upgrade guide](docs/upgrade-to-4.md).
+
 ## [3.0.3] - 2026-12-31
 
 ### Fixed

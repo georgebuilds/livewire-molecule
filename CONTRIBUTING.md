@@ -38,7 +38,7 @@ composer test
 composer lint
 ```
 
-The Playwright suite runs Chromium against Orchestra Workbench. It uses the pinned 3Dmol.js browser bundle from npm to check rendered atoms, WebGL, and Livewire updates through a missing-source error and recovery. CI runs the suite on both Laravel majors under PHP 8.6 as well as the PHP 8.4 smoke job.
+The Playwright suite runs Chromium against Orchestra Workbench. It uses the pinned 3Dmol.js browser bundle from npm to check rendered atoms and WebGL, raw and downloaded structures, Livewire commits, cancellation and teardown, navigation, and a nonce-based CSP fixture. CI runs the suite on both Laravel majors under PHP 8.6 as well as the PHP 8.4 smoke job.
 
 On PHP 8.6 with Laravel 12, Pest and Workbench use Symfony's SQLite-backed session handler. Laravel 12's built-in session handlers trigger PHP 8.6 warnings for missing `create_sid()` and `validateId()` methods. The fixture uses PDO SQLite and stays local to package development. Playwright logs PHP diagnostics on the server to keep them out of Livewire responses.
 
@@ -47,6 +47,12 @@ npm install
 npx playwright install chromium
 npm run test:browser
 ```
+
+Set `MOLECULE_ALL_BROWSERS=1` to add Playwright Firefox, WebKit, Android Chrome emulation and Mobile Safari emulation. Install those engines with `npx playwright install firefox webkit`. These profiles exercise emulated viewport and touch settings. Qualify native Safari and physical phone GPUs separately.
+
+To use the full PDB qualification fixtures, set `MOLECULE_FIXTURES` to a directory with `4HHB.pdb` and `6VXX.pdb` from RCSB. The Workbench defaults to small deterministic PDB fixtures so the browser suite runs without external structure-provider calls. Keep Composer's security policy enabled in CI. Exact historical versions can be blocked by current advisories even when they satisfy the package constraint.
+
+After changing either package asset, update its SHA-256 digest in `resources/assets/manifest.php`. The PHP asset test compares the manifest, served bytes and published URL.
 
 ## Coding standards
 

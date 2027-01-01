@@ -2,7 +2,9 @@
 
 > A Laravel Livewire component for 3D molecular visualization powered by 3Dmol.js.
 
-`georgebuilds/livewire-molecule` registers a `<livewire:molecule />` Blade component that resolves molecular structures from SMILES, InChI, RCSB PDB IDs, PubChem CIDs, or raw SDF data and renders interactive 3D WebGL views with [3Dmol.js](https://3dmol.csb.pitt.edu/).
+This guide describes Livewire Molecule 4.0. See the [4.0 upgrade guide](https://github.com/georgebuilds/livewire-molecule/blob/main/docs/upgrade-to-4.md).
+
+`georgebuilds/livewire-molecule` registers a `<livewire:molecule />` Blade component that resolves molecular structures from SMILES, InChI, RCSB PDB IDs, PubChem CIDs, raw SDF data, or an authorized application reference and renders interactive 3D WebGL views with [3Dmol.js](https://3dmol.csb.pitt.edu/).
 
 ## Links
 
@@ -15,12 +17,12 @@
 
 ## Requirements
 
-- PHP: `^8.3` (CI tested on PHP 8.3, 8.4, and 8.5)
+- PHP: `^8.3` (CI tested on PHP 8.3, 8.4, 8.5, and 8.6)
 - Laravel (`illuminate/support`): `^12.74.0|^13.44.1`
 - Livewire (`livewire/livewire`): `^4.4.8` (for Livewire 3.x, install `~2.0.2`)
 - Alpine.js (included with Livewire)
 
-**v3 drops Laravel 11 and PHP 8.2.** Livewire 4 applications that need Laravel 11 or PHP 8.2 should stay on `georgebuilds/livewire-molecule:^2.3`.
+Laravel 12 uses a compatible session handler in its PHP 8.6 CI jobs.
 
 ## First render
 
@@ -94,7 +96,7 @@ When multiple identifiers are provided, resolution follows this order:
 
 ### Public Actions
 
-- `refresh()`: Re-resolves the active molecule identifier (respecting cache configuration).
+- `refresh()`: Renews the grant for the accepted source and reuses the configured result cache.
 
 ## Configuration (`config/livewire-molecule.php`)
 
@@ -105,7 +107,7 @@ When multiple identifiers are provided, resolution follows this order:
 - `viewer_options`, `model_options`, `style_options`: Default option arrays passed to 3Dmol.js.
 - `cache.enabled` (`true`), `cache.ttl` (`86400`), `cache.prefix` (`'molecule_'`): Caching for external structure lookups.
 
-The packaged Blade viewer requires Livewire's default Alpine build. Livewire CSP-safe mode cannot evaluate its inline Alpine code. The `lazy` option delays the first lookup until the viewer enters the viewport. Resolved data still travels in Livewire snapshots, and inline SDF can appear twice. Livewire 4.4.8 and 4.4.14 default to a 1 MiB request limit (`livewire.payload.max_size`).
+The packaged runtime supports Livewire CSP-safe mode with the [documented nonce and style policy](https://github.com/georgebuilds/livewire-molecule/blob/main/docs/viewer-deployment.md). Identifier and reference bytes use a session-bound same-origin request capped at 8 MiB decoded. Start below 128 KiB per raw SDF prop and measure against the whole Livewire update limit, which defaults to 1 MiB in Livewire 4.4.8. Use `structure-ref` with an application resolver and explicit policy for large or private structures. Cached content is read through `window.LivewireMolecule.getStructure(root)` in browser code or `MoleculeResolver::resolve()` in PHP.
 
 ## External Hosts
 
