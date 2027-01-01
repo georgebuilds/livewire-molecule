@@ -9,9 +9,9 @@
 - **Repository:** https://github.com/georgebuilds/livewire-molecule
 - **Packagist:** https://packagist.org/packages/georgebuilds/livewire-molecule
 - **License:** MIT (3Dmol.js is BSD-3-Clause)
-- **Requirements:** PHP `^8.3`, Laravel `^12.74.0|^13.44.1`, Livewire `^4.4.8` (Livewire 3 users can install `~2.0.2`)
+- **Requirements:** PHP `^8.3` (CI tested on PHP 8.3, 8.4, 8.5, and 8.6), Laravel `^12.74.0|^13.44.1`, Livewire `^4.4.8` (Livewire 3 users can install `~2.0.2`)
 - **Support window:** v3 drops Laravel 11 and PHP 8.2. Livewire 4 applications that need Laravel 11 or PHP 8.2 should stay on `^2.3`.
-- **PHP 8.6:** CI covers Laravel 12 and 13. Laravel 12's built-in session handlers can raise warnings on PHP 8.6, so the package tests that combination with a compatible session handler.
+- **PHP 8.6:** CI covers Laravel 12 and 13. On PHP 8.6, warnings from Laravel 12's built-in session handlers can cause request failures. The Laravel 12 CI jobs use a compatible handler in the [test setup](CONTRIBUTING.md#running-tests-static-analysis-and-linting).
 
 ## First render
 
