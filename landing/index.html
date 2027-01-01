@@ -875,7 +875,8 @@
       .spec-cmdbar .vue-tag {
         color: var(--teal);
       }
-      .spec-foot a {
+      .spec-foot a,
+      .panel-pad a {
         color: var(--teal);
       }
 
@@ -1203,6 +1204,13 @@
         }
         .viewer-stage {
           height: 260px;
+        }
+        #compat .data-table th,
+        #compat .data-table td {
+          padding-inline: 6px;
+        }
+        #compat .data-table th {
+          letter-spacing: 0.06em;
         }
       }
 
@@ -1697,7 +1705,7 @@ import sdf from './molecules/aspirin.sdf?raw'
                       <td class="compat-yes">yes</td>
                       <td class="compat-yes">yes</td>
                       <td class="compat-yes">yes</td>
-                      <td class="compat-yes">yes*</td>
+                      <td class="compat-yes">yes</td>
                     </tr>
                     <tr>
                       <td><strong>Laravel 13</strong> (<code>^13.44.1</code>)</td>
@@ -1711,11 +1719,15 @@ import sdf from './molecules/aspirin.sdf?raw'
               </div>
               <div class="panel-pad">
                 <p>
+                  On PHP 8.6, warnings from Laravel 12's built-in session handlers can cause request failures.
+                  The Laravel 12 CI jobs use a compatible handler in the
+                  <a href="https://github.com/georgebuilds/livewire-molecule/blob/main/CONTRIBUTING.md#running-tests-static-analysis-and-linting">test setup</a>.
+                </p>
+                <p>
                   <strong>Livewire:</strong> requires <code>livewire/livewire: ^4.4.8</code> (Alpine.js is included with
                   Livewire). Projects on Livewire 3.x can install <code>georgebuilds/livewire-molecule:~2.0.2</code>.
                 </p>
                 <p>
-                  * The Laravel 12 tests use a compatible PHP 8.6 session handler.
                   <a href="https://github.com/georgebuilds/livewire-molecule/blob/main/docs/upgrade-to-4.md">Upgrade from 3.x</a>
                   for new structure delivery, published views and browser access.
                 </p>
