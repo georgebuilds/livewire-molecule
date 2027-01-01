@@ -8,7 +8,7 @@
 
 A Laravel Livewire component for 3D molecular visualization powered by [3DMol.js](https://3dmol.csb.pitt.edu/).
 
-The current Packagist release is **v3.0.3**. This branch also contains the [4.0 upgrade guide](docs/upgrade-to-4.md) and [4.0 release notes](docs/releases/4.0.0.md).
+See the [upgrade guide](docs/upgrade-to-4.md) and [release notes](docs/releases/4.0.0.md) for Livewire Molecule 4.0.
 
 [Rotate aspirin in your browser and copy the Livewire component.](https://georgebuilds.github.io/livewire-molecule/#dmol-container)
 
@@ -23,7 +23,7 @@ For a fresh Blade app, use Composer 2 and PHP 8.3+ with [Laravel’s required PH
 ```bash
 composer create-project laravel/laravel aspirin "^12.0"
 cd aspirin
-composer require "georgebuilds/livewire-molecule:^3.0.3"
+composer require "georgebuilds/livewire-molecule:^4.0"
 ```
 
 Open the [aspirin viewer](https://georgebuilds.github.io/livewire-molecule/#dmol-container) and copy the **Blade + Livewire** snippet. Replace `resources/views/welcome.blade.php` in the fresh app with this page, pasting the snippet inside the body. Laravel already serves this view at `/`.
@@ -43,7 +43,7 @@ Run `php artisan serve` and open the URL it prints. You should see a rotating ba
 ## Features
 
 - 🧪 Multiple input formats: SMILES, InChI, PDB ID, PubChem CID (3D conformers with 2D fallback), or raw SDF data
-- 🔑 In 4.0, opt-in application references for larger or private PDB and SDF structures
+- 🔑 Opt-in application references for larger or private PDB and SDF structures
 - 🎨 Multiple visualization styles: `stick`, `sphere`, `ball-and-stick`, `cartoon`, `line`, `cross`
 - 🔄 Three display modes: `interactive`, `rotating`, `static`
 - ⚡ Reactive molecule, mode, style, width, and height updates from Livewire parent components
@@ -66,15 +66,15 @@ Run `php artisan serve` and open the URL it prints. You should see a rotating ba
 
 On PHP 8.6, warnings from Laravel 12's built-in session handlers can cause request failures. The Laravel 12 CI jobs use a compatible handler in the [test setup](CONTRIBUTING.md#running-tests-static-analysis-and-linting).
 
-> **Planning an upgrade from 3.x?** Read the [4.0 upgrade guide](docs/upgrade-to-4.md) for published views, resolver hooks, browser readers and ticket storage.
+> **Upgrading from 3.x?** Read the [4.0 upgrade guide](docs/upgrade-to-4.md) for published views, resolver hooks, browser readers and ticket storage.
 
 ## Installation
 
 ```bash
-composer require "georgebuilds/livewire-molecule:^3.0.3"
+composer require "georgebuilds/livewire-molecule:^4.0"
 ```
 
-### Additional requirements for 4.0
+### Cache requirements
 
 Identifier and reference viewers use Laravel's `web` session and a persistent ticket store with atomic locks. The application's default cache store also needs atomic locks for public lookups, even when result caching is disabled or tickets use a separate store. A standard Laravel app can use its database cache with its cache tables in place. See [structure delivery and deployment](docs/viewer-deployment.md).
 
@@ -86,8 +86,6 @@ php artisan vendor:publish --tag=molecule-views
 ```
 
 ## Usage
-
-The examples and API details below describe 4.0. For an existing v3.0.3 install, see the [v3.0.3 README](https://github.com/georgebuilds/livewire-molecule/tree/v3.0.3#readme).
 
 ### Basic Usage
 
@@ -229,6 +227,10 @@ Resolved identifier and reference data leave Livewire state. The structure route
 ### Application-owned structures
 
 Pass a short opaque reference with `:structure-ref="$entry->viewer_reference"`. Store and authorize the structure in your app using the [reference resolver hooks](docs/viewer-deployment.md#authorize-private-references). Keep other source props empty when supplying a reference.
+
+### Reading structures
+
+In PHP, `MoleculeResolver::resolve($source, $context)` resolves a source supplied by your application. In JavaScript, `window.LivewireMolecule.getStructure(root)` reads the structure currently shown in a viewer. The [upgrade guide](docs/upgrade-to-4.md) includes both examples.
 
 ## Component Props
 

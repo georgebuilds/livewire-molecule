@@ -26,7 +26,7 @@ On PHP 8.6, warnings from Laravel 12's built-in session handlers can cause reque
 
 ## First render
 
-Follow the [Blade quickstart](https://github.com/georgebuilds/livewire-molecule#render-aspirin-in-blade) to copy aspirin from the viewer into a fresh Laravel welcome view. PHP resolves CID 2244 via PubChem. The browser loads 3Dmol.js from jsDelivr and renders with WebGL. The separate [Camavel Vue + Inertia example](https://github.com/georgebuilds/livewire-molecule/tree/main/examples/camavel) imports its own Vue component and bundled SDF.
+Follow the [v3.0.3 Blade quickstart](https://github.com/georgebuilds/livewire-molecule/blob/v3.0.3/README.md#render-aspirin-in-blade) to copy aspirin from the viewer into a fresh Laravel welcome view. PHP resolves CID 2244 via PubChem. The browser loads 3Dmol.js from jsDelivr and renders with WebGL. The separate [Camavel Vue + Inertia example](https://github.com/georgebuilds/livewire-molecule/tree/main/examples/camavel) imports its own Vue component and bundled SDF.
 
 ## Installation
 
@@ -110,7 +110,7 @@ When multiple identifiers are provided, resolution follows this order:
 - `viewer_options`, `model_options`, `style_options`: Default option arrays passed to 3Dmol.js.
 - `cache.enabled` (`true`), `cache.ttl` (`86400`), `cache.prefix` (`'molecule_'`): Caching for external structure lookups.
 
-In 4.0, the packaged runtime supports Livewire CSP-safe mode with the [documented nonce and style policy](https://github.com/georgebuilds/livewire-molecule/blob/main/docs/viewer-deployment.md). Identifier and reference bytes use a session-bound same-origin request capped at 8 MiB decoded. Start below 128 KiB per raw SDF prop and measure against the whole Livewire update limit, which defaults to 1 MiB in Livewire 4.4.8. Use `structure-ref` with an application resolver and explicit policy for large or private structures. The viewer's current structure is read through `window.LivewireMolecule.getStructure(root)` in browser code or `MoleculeResolver::resolve()` in PHP.
+In 4.0, the packaged runtime supports Livewire CSP-safe mode with the [documented nonce and style policy](https://github.com/georgebuilds/livewire-molecule/blob/main/docs/viewer-deployment.md). Identifier and reference bytes use a session-bound same-origin request capped at 8 MiB decoded. Start below 128 KiB per raw SDF prop and measure against the whole Livewire update limit, which defaults to 1 MiB in Livewire 4.4.8. Use `structure-ref` with an application resolver and explicit policy for large or private structures. In the browser, `window.LivewireMolecule.getStructure(root)` reads a viewer's current structure. In PHP, `MoleculeResolver::resolve()` resolves a caller-supplied source.
 
 ## External Hosts
 
