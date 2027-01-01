@@ -3,10 +3,12 @@
 namespace GeorgeBuilds\Molecule;
 
 use Illuminate\Cache\ArrayStore;
+use Illuminate\Cache\FileStore;
 use Illuminate\Cache\NullStore;
 use Illuminate\Cache\RateLimiter;
 use Illuminate\Cache\Repository;
 use Illuminate\Contracts\Cache\LockProvider;
+use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
@@ -28,7 +30,7 @@ final class StructureTickets
             $key = 'molecule:v4:instance:'.$instance;
 
             /** @var StructureGrant|null $rotated */
-            $rotated = $locks->lock($key.':lock', 10)->block(2, function () use ($cache, $owner, $key, $context, $instance, $expected, $source, $refresh): ?StructureGrant {
+            $rotated = $locks->lock($key.':lock', 10)->block(2, function () use ($cache, $locks, $owner, $key, $context, $instance, $expected, $source, $refresh): ?StructureGrant {
                 $active = $cache->get($key);
 
                 if ($expected === 0 ? $active !== null : (! $active instanceof StructureRevision
@@ -37,7 +39,7 @@ final class StructureTickets
                 }
 
                 if ($refresh && (! $cache->add($key.':refresh', true, 2)
-                    || (new RateLimiter($cache))->increment('molecule:v4:refresh:'.$owner, 60) > 60)) {
+                    || $this->limitCount($cache, $locks, 'molecule:v4:refresh:'.$owner) > 60)) {
                     throw new MoleculeException('refresh-throttled');
                 }
 
@@ -86,8 +88,7 @@ final class StructureTickets
 
     public function limit(Request $request, ResolutionContext $context): void
     {
-        $this->withStore(function (Repository $cache) use ($request, $context): void {
-            $limiter = new RateLimiter($cache);
+        $this->withStore(function (Repository $cache, LockProvider $locks) use ($request, $context): void {
             $keys = [
                 'ip:'.hash('sha256', $request->ip() ?? '') => 240,
                 'session:'.$this->session($request) => 120,
@@ -97,11 +98,26 @@ final class StructureTickets
             }
 
             foreach ($keys as $key => $limit) {
-                if ($limiter->increment('molecule:v4:load:'.$key, 60) > $limit) {
+                if ($this->limitCount($cache, $locks, 'molecule:v4:load:'.$key) > $limit) {
                     throw new MoleculeException('over-budget');
                 }
             }
         });
+    }
+
+    private function limitCount(Repository $cache, LockProvider $locks, string $key): int
+    {
+        // The file store increments using a read and write. Keep its counter atomic too.
+        $limiter = new RateLimiter($cache);
+
+        if ($cache->getStore() instanceof FileStore) {
+            /** @var int $count */
+            $count = $locks->lock($key.':lock', 5)->block(2, fn () => $limiter->increment($key, 60));
+
+            return $count;
+        }
+
+        return $limiter->increment($key, 60);
     }
 
     private function session(Request $request): string
@@ -132,6 +148,8 @@ final class StructureTickets
             return $callback($cache, $store);
         } catch (MoleculeException $exception) {
             throw $exception;
+        } catch (LockTimeoutException) {
+            throw new MoleculeException('over-budget');
         } catch (\Exception) {
             Log::warning('Molecule ticket storage is unavailable.');
 

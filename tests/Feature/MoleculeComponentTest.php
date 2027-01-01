@@ -15,13 +15,13 @@ use Illuminate\Auth\GenericUser;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request as UpstreamRequest;
 use Illuminate\Http\Request;
-use Illuminate\Session\ArraySessionHandler;
 use Illuminate\Session\Store;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Session;
 use Illuminate\Support\Str;
 use Livewire\Features\SupportReactiveProps\CannotMutateReactivePropException;
 use Livewire\Livewire;
@@ -54,7 +54,7 @@ class FixtureResolver extends MoleculeResolver
 
 function viewerRequest(?Store $session = null): Request
 {
-    $session ??= new Store('molecule-test', new ArraySessionHandler(120));
+    $session ??= new Store('molecule-test', Session::driver()->getHandler());
     $session->start();
     $request = Request::create('http://localhost/_molecule/structure');
     $request->setLaravelSession($session);
@@ -148,6 +148,30 @@ it('guards refresh against a pending browser source edit', function () {
     expect($component->descriptor)->toBe($before);
     expect(fn () => $viewer->set('pdb', '6VXX'))->toThrow(CannotMutateReactivePropException::class);
     Http::assertNothingSent();
+});
+
+it('leaves the active grant intact when an incoming update bundles a source edit with refresh', function () {
+    Route::middleware('web')->get('/viewer', fn () => Blade::render('<livewire:molecule pdb="4HHB" />'));
+    Http::fake(['https://files.rcsb.org/download/4HHB.pdb' => Http::response(BrowserStructures::pdb('4HHB'))]);
+    $page = $this->get('/viewer')->assertOk();
+    foreach ($page->headers->getCookies() as $cookie) {
+        $this->withUnencryptedCookie($cookie->getName(), $cookie->getValue());
+    }
+    preg_match('/wire:snapshot="([^"]+)"/', $page->getContent(), $matches);
+    $snapshot = html_entity_decode($matches[1], ENT_QUOTES);
+
+    $this->postJson(Livewire::getUpdateUri(), [
+        'components' => [[
+            'snapshot' => $snapshot,
+            'updates' => ['pdb' => '6VXX'],
+            'calls' => [['path' => '', 'method' => 'refresh', 'params' => []]],
+        ]],
+    ], ['X-Livewire' => 'true'])->assertServerError();
+
+    Http::assertNothingSent();
+    $url = json_decode($snapshot, true)['data']['descriptor'][0]['url'];
+    $this->get($url)->assertOk()->assertContent(BrowserStructures::pdb('4HHB'));
+    Http::assertSentCount(1);
 });
 
 it('fails with an actionable descriptor on a process-local store', function () {

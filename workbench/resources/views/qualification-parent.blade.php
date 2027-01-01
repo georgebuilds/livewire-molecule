@@ -32,6 +32,8 @@ new class extends Component
     {
         if ($this->scenario === '6vxx') {
             $this->source = '6VXX';
+        } elseif ($this->scenario === 'slow') {
+            $this->source = 'SLOW';
         }
 
         if ($this->scenario === 'oversize-raw') {
@@ -82,6 +84,7 @@ new class extends Component
         <option value="4HHB">First structure</option>
         <option value="6VXX">Second structure</option>
         <option value="BAD">Invalid structure</option>
+        <option value="SLOW">Slow structure</option>
     </select>
     <label for="fallback">Lower priority source</label>
     <input id="fallback" wire:model.live.change="fallback">

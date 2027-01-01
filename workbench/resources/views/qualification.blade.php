@@ -6,6 +6,9 @@
     <title>Molecule qualification</title>
     <link rel="stylesheet" href="/qualification.css">
     @livewireStyles
+    @if(($vendor ?? null) === 'bundled')
+        <script src="/qualification-3dmol.js" nonce="{{ Illuminate\Support\Facades\Vite::cspNonce() }}"></script>
+    @endif
 </head>
 <body>
     <nav>

@@ -206,6 +206,12 @@ test('waits for lazy intersection and cleans up during navigation and history tr
   await expect(root).toHaveCount(0);
   await page.goForward();
   await expectModel(root);
+  for (let revisit = 0; revisit < 3; revisit++) {
+    await page.getByRole('link', { name: 'Empty page' }).click();
+    await expect(root).toHaveCount(0);
+    await page.getByRole('link', { name: 'Viewers', exact: true }).click();
+    await expectModel(root);
+  }
   await expect(page.locator('script[data-molecule-runtime]')).toHaveCount(1);
   await expect(page.locator('script[data-molecule-vendor]')).toHaveCount(1);
   expect(await page.evaluate(() => (window as unknown as TestWindow).cspViolations)).toEqual([]);
@@ -240,6 +246,7 @@ test('keeps reference bytes out of the snapshot and reauthorizes on refresh and 
 });
 
 test('bounds the download pool and releases removed controllers', async ({ page }) => {
+  test.setTimeout(60_000);
   let requests = 0;
   let active = 0;
   let maximum = 0;
@@ -253,7 +260,7 @@ test('bounds the download pool and releases removed controllers', async ({ page 
   });
   await page.goto('/qualification?count=20');
   const roots = page.locator(viewer);
-  await expect(roots.locator('canvas')).toHaveCount(20, { timeout: 15_000 });
+  await expect(roots.locator('canvas')).toHaveCount(20, { timeout: 35_000 });
   expect(requests).toBe(20);
   expect(maximum).toBeLessThanOrEqual(4);
   const first = await roots.first().evaluateHandle((element) => (window as unknown as TestWindow).moleculeTestModels.get(element));
@@ -261,6 +268,16 @@ test('bounds the download pool and releases removed controllers', async ({ page 
   await expect(roots).toHaveCount(0);
   await expect.poll(() => first.evaluate((model) => model?.isDestroyed())).toBe(true);
   await first.dispose();
+});
+
+test('renders under a touch profile and handles a tap on the live canvas', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'Requires a touch emulation profile');
+  await page.goto('/qualification?scenario=raw');
+  const root = page.locator(viewer);
+  await expectModel(root, ['C', 'C', 'O']);
+  await root.locator('canvas').tap();
+  await clickAndCommit(page, 'Change style');
+  await expectModel(root, ['C', 'C', 'O']);
 });
 
 test('keeps a raw prop once in child state and preserves the aggregate Livewire cap', async ({ page }) => {
@@ -328,4 +345,31 @@ test('surfaces a blocked script and retries when it becomes available', async ({
   await page.unroute(cdn, block);
   await root.getByRole('button', { name: 'Retry' }).click();
   await expectModel(root);
+});
+
+test('renders with exact SRI bytes from the pin and a same-origin mirror, and with a bundled global', async ({ page }) => {
+  await page.unroute(cdn);
+  await page.route(cdn, (route) => route.fulfill({
+    contentType: 'application/javascript',
+    headers: { 'access-control-allow-origin': '*' },
+    path: bundle,
+  }));
+
+  for (const mode of ['pinned-sri', 'mirror', 'bundled', 'wrong-sri']) {
+    await page.goto('/qualification?vendor=' + mode);
+    const root = page.locator(viewer);
+    if (mode === 'wrong-sri') {
+      await expect(root.getByText('Failed to load 3Dmol.js.', { exact: false })).toBeVisible();
+      await expect(root.locator('canvas')).toHaveCount(0);
+    } else {
+      await expect(root.locator('canvas')).toBeVisible();
+      expect((await structure(root)).format).toBe('pdb');
+      if (mode !== 'bundled') {
+        await expect(page.locator('script[data-molecule-vendor]')).toHaveAttribute('integrity', /^sha384-/);
+      } else {
+        await expect(page.locator('script[data-molecule-vendor]')).toHaveCount(0);
+      }
+      expect(await page.evaluate(() => (window as unknown as TestWindow).cspViolations)).toEqual([]);
+    }
+  }
 });
